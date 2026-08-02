@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Invitation VIP & Légendaire - Rebecca & Jacques</title>
+
+    <!-- Polices Google Premium -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Cinzel+Decorative:wght@400;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    
+    <!-- Icons FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* --- DESIGN SYSTEM ULTRA LUXE & OR --- */
+        :root {
+            --bg-night: #030509;
+            --bg-card: rgba(15, 21, 35, 0.65);
+            --gold-light: #FDE68A;
+            --gold-main: #F59E0B;
+            --gold-dark: #B45309;
+            --gold-gradient: linear-gradient(135deg, #FFFBEB 0%, #FDE68A 30%, #F59E0B 70%, #92400E 100%);
+            --gold-glow: linear-gradient(90deg, #FCD34D, #F59E0B);
+            
+            --text-light: #F8FAFC;
+            --text-muted: #94A3B8;
+            --rose-pink: #F43F5E;
+            
+            --glass-border: rgba(245, 158, 11, 0.25);
+            --glass-shadow: 0 25px 60px rgba(0, 0, 0, 0.7);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html { scroll-behavior: smooth; }
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            background: var(--bg-night); 
+            color: var(--text-light); 
+            overflow-x: hidden; 
+            line-height: 1.6;
+        }
+
+        /* --- ENVELOPE LANDING GATE & 3D ANIMATION --- */
+        .envelope-gate-container {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: radial-gradient(circle at center, #0f172a 0%, #030509 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.8s ease;
+        }
+
+        .envelope-gate-container.unlocked {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .envelope-content-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            max-width: 520px;
+            width: 100%;
+        }
+
+        .envelope-3d-wrapper {
+            position: relative;
+            width: 320px;
+            height: 220px;
+            margin-top: 20px;
+            perspective: 1000px;
+            cursor: pointer;
+            transition: transform 0.4s ease;
+        }
+
+        .envelope-3d-wrapper:hover {
+            transform: scale(1.03);
+        }
+
+        .env-back {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border-radius: 12px;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.8), 0 0 35px rgba(245, 158, 11, 0.25);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+        }
+
+        .env-letter {
+            position: absolute;
+            bottom: 10px;
+            left: 20px;
+            right: 20px;
+            height: 190px;
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+            border-radius: 8px;
+            padding: 14px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            z-index: 2;
+            transition: transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+            transform: translateY(0);
+        }
+
+        .envelope-3d-wrapper.opened .env-letter {
+            transform: translateY(-90px);
+        }
+
+        .env-letter-content {
+            border: 1px dashed #d97706;
+            height: 100%;
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            color: #78350f;
+            padding: 10px;
+        }
+
+        .env-front-left {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 0;
+            height: 0;
+            border-top: 110px solid transparent;
+            border-bottom: 110px solid transparent;
+            border-left: 160px solid #172033;
+            z-index: 3;
+            filter: drop-shadow(2px 0 4px rgba(0,0,0,0.3));
+        }
+
+        .env-front-right {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 0;
+            height: 0;
+            border-top: 110px solid transparent;
+            border-bottom: 110px solid transparent;
+            border-right: 160px solid #1e293b;
+            z-index: 3;
+            filter: drop-shadow(-2px 0 4px rgba(0,0,0,0.3));
+        }
+
+        .env-front-bottom {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 0;
+            height: 0;
+            border-left: 160px solid transparent;
+            border-right: 160px solid transparent;
+            border-bottom: 120px solid #0f172a;
+            z-index: 4;
+            border-radius: 0 0 12px 12px;
+        }
+
+        .env-top-flap {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 0;
+            height: 0;
+            border-left: 160px solid transparent;
+            border-right: 160px solid transparent;
+            border-top: 130px solid #283654;
+            z-index: 5;
+            transform-origin: top center;
+            transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.4));
+        }
+
+        .envelope-3d-wrapper.opened .env-top-flap {
+            transform: rotateX(180deg);
+            z-index: 1;
+        }
+
+        .wax-seal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -40%);
+            width: 65px;
+            height: 65px;
+            background: radial-gradient(circle at 30% 30%, #f59e0b 0%, #b45309 70%, #78350f 100%);
+            border-radius: 50%;
+            z-index: 6;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.6), 0 0 18px rgba(245, 158, 11, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+
+        .wax-seal-inner {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: 1px dashed rgba(255,255,255,0.7);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .wax-lock-icon {
+            font-size: 0.75rem;
+            color: var(--gold-light);
+            margin-top: 2px;
+        }
+
+        .wax-seal-pulse {
+            position: absolute;
+            inset: -6px;
+            border-radius: 50%;
+            border: 2px solid var(--gold-main);
+            animation: sealPulse 2s infinite;
+            opacity: 0;
+        }
+
+        @keyframes sealPulse {
+            0% { transform: scale(0.9); opacity: 0.85; }
+            100% { transform: scale(1.35); opacity: 0; }
+        }
+
+        .envelope-3d-wrapper.opened .wax-seal {
+            opacity: 0;
+            transform: translate(-50%, -40%) scale(0.4);
+        }
+
+        /* --- PARTICULES & CŒURS VOLANTS EN ARRIÈRE-PLAN --- */
+        #hearts-container {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 1;
+            overflow: hidden;
+        }
+
+        .floating-heart {
+            position: absolute;
+            color: rgba(245, 158, 11, 0.25);
+            font-size: 1rem;
+            animation: floatUp 12s linear infinite;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translateY(100vh) scale(0.5) rotate(0deg); opacity: 0; }
+            20% { opacity: 0.7; }
+            80% { opacity: 0.7; }
+            100% { transform: translateY(-10vh) scale(1.2) rotate(360deg); opacity: 0; }
+        }
+
+        /* --- WISH HEARTS (nouveau rendu) --- */
+        #wishesGrid {
+            position: relative;
+            min-height: 260px;
+            overflow: hidden;
+        }
+
+        .wish-heart {
+            position: absolute;
+            width: 110px;
+            height: 100px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transform-origin: center;
+            transition: transform 0.28s ease, box-shadow 0.28s ease;
+            z-index: 5;
+        }
+
+        .wish-heart svg.heart-svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .wish-text {
+            position: absolute;
+            width: 70%;
+            text-align: center;
+            color: #0a0a0a;
+            font-weight: 700;
+            font-size: 0.72rem;
+            line-height: 1.05rem;
+            padding: 6px 8px;
+            pointer-events: none;
+            overflow: hidden;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+        }
+
+        .wish-author {
+            position: absolute;
+            bottom: 8px;
+            right: 10px;
+            color: rgba(7,10,16,0.6);
+            font-size: 0.65rem;
+            font-weight: 700;
+            pointer-events: none;
+        }
+
+        .wish-heart:hover { transform: scale(1.06); box-shadow: 0 18px 40px rgba(245,158,11,0.24); }
+
+        @keyframes floatAround {
+            0% { transform: translateY(0) translateX(0) rotate(0deg); }
+            50% { transform: translateY(-18px) translateX(8px) rotate(4deg); }
+            100% { transform: translateY(0) translateX(0) rotate(0deg); }
+        }
+
+        /* Scroll modal (rouleau) */
+        .scroll-modal {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(7,10,16,0.45);
+            z-index: 9999;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 220ms ease;
+        }
+
+        .scroll-modal.open { opacity: 1; pointer-events: auto; }
+
+        .scroll-wrap {
+            width: min(88%, 520px);
+            max-width: 92vw;
+            background: linear-gradient(180deg, #fff8eb 0%, #fff1d6 50%, #ffeecf 100%);
+            border-radius: 12px;
+            box-shadow: 0 18px 50px rgba(5,8,12,0.6);
+            position: relative;
+            padding: 28px 34px;
+            transform: translateY(12px) scale(0.98);
+            transition: transform 220ms ease;
+        }
+
+        .scroll-modal.open .scroll-wrap { transform: translateY(0) scale(1); }
+
+        .scroll-rod {
+            position: absolute;
+            left: 50%;
+            width: 88%;
+            height: 18px;
+            background: linear-gradient(90deg,#6b3f1a,#c98e46);
+            transform: translateX(-50%);
+            border-radius: 6px;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.2);
+        }
+
+        .scroll-rod.top { top: -12px; }
+        .scroll-rod.bottom { bottom: -12px; }
+
+        .scroll-para {
+            font-family: 'Merriweather', serif;
+            color: #2b1706;
+            font-size: 1rem;
+            line-height: 1.45rem;
+            padding: 10px 6px 28px 6px;
+            text-align: center;
+            white-space: pre-wrap;
+        }
+
+        .scroll-close {
+            position: absolute;
+            top: 8px;
+            right: 10px;
+            background: transparent;
+            border: none;
+            font-size: 1.4rem;
+            color: #5a2f12;
+            cursor: pointer;
+        }
+
+        /* Typographies de prestige */
+        .font-serif { font-family: 'Playfair Display', serif; }
+        .font-script { 
+            font-family: 'Alex Brush', cursive; 
+            font-size: clamp(3.8rem, 11vw, 7.5rem); 
+            line-height: 1.1;
+            background: var(--gold-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 6px 20px rgba(245, 158, 11, 0.4));
+        }
+
+        .reveal { opacity: 0; transform: translateY(40px); transition: all 1s cubic-bezier(0.16, 1, 0.3, 1); }
+        .reveal.active { opacity: 1; transform: translateY(0); }
+
+        /* SECTIONS */
+        section { 
+            position: relative; 
+            padding: 120px 20px; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            text-align: center;
+            z-index: 2;
+        }
+
+        .section-tag {
+            font-size: 0.85rem;
+            letter-spacing: 6px;
+            text-transform: uppercase;
+            color: var(--gold-main);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-title { 
+            font-family: 'Playfair Display', serif;
+            font-size: clamp(2.2rem, 6vw, 3.6rem); 
+            margin-bottom: 20px; 
+            background: var(--gold-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .divider {
+            width: 120px;
+            height: 2px;
+            background: var(--gold-gradient);
+            margin: 0 auto 50px auto;
+            position: relative;
+            border-radius: 2px;
+        }
+        .divider::after {
+            content: "\f004";
+            font-family: "Font Awesome 6 Free";
+            font-weight: 900;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: var(--bg-night);
+            color: var(--gold-main);
+            padding: 0 10px;
+            font-size: 0.9rem;
+        }
+
+        /* HERO SECTION */
+        .hero { 
+            min-height: 100vh; 
+            justify-content: center;
+            background: linear-gradient(180deg, rgba(3, 5, 9, 0.5) 0%, rgba(3, 5, 9, 0.95) 100%), 
+                        url('https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1920&q=80') center/cover no-repeat;
+        }
+        
+        .hero-card {
+            background: rgba(10, 14, 25, 0.75);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            padding: 70px 45px;
+            border-radius: 35px;
+            max-width: 850px;
+            width: 92%;
+            box-shadow: 0 35px 90px rgba(0, 0, 0, 0.8), 0 0 40px rgba(245, 158, 11, 0.15);
+            animation: heroPulse 6s ease-in-out infinite;
+        }
+
+        @keyframes heroPulse {
+            0%, 100% { transform: translateY(0); box-shadow: 0 35px 90px rgba(0, 0, 0, 0.8), 0 0 40px rgba(245, 158, 11, 0.15); }
+            50% { transform: translateY(-12px); box-shadow: 0 45px 100px rgba(0, 0, 0, 0.9), 0 0 60px rgba(245, 158, 11, 0.25); }
+        }
+
+        .hero-date-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 28px;
+            border-radius: 50px;
+            border: 1px solid var(--glass-border);
+            background: rgba(245, 158, 11, 0.1);
+            color: var(--gold-light);
+            font-size: 0.95rem;
+            letter-spacing: 3px;
+            margin-top: 25px;
+            text-transform: uppercase;
+        }
+
+        /* COMPTE À REBOURS */
+        .countdown-container {
+            display: flex;
+            gap: 22px;
+            margin-top: 40px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .count-box {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            padding: 18px 20px;
+            border-radius: 20px;
+            min-width: 95px;
+            backdrop-filter: blur(8px);
+            box-shadow: inset 0 0 15px rgba(245, 158, 11, 0.1);
+        }
+
+        .count-num {
+            font-family: 'Playfair Display', serif;
+            font-size: 2.3rem;
+            font-weight: 700;
+            color: var(--gold-light);
+        }
+
+        .count-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            letter-spacing: 2px;
+        }
+
+        /* HISTOIRE ET CONTENEURS */
+        .story-container {
+            max-width: 900px;
+            background: var(--bg-card);
+            border: 1px solid var(--glass-border);
+            padding: 60px 45px;
+            border-radius: 30px;
+            backdrop-filter: blur(15px);
+            box-shadow: var(--glass-shadow);
+        }
+
+        /* GALERIE EN GRILLE ROYALE */
+        .gallery-grid { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); 
+            gap: 30px; 
+            width: 100%; 
+            max-width: 1200px; 
+        }
+        
+        .gallery-item { 
+            position: relative; 
+            overflow: hidden; 
+            border-radius: 24px; 
+            border: 1px solid var(--glass-border); 
+            height: 350px;
+            box-shadow: 0 20px 45px rgba(0,0,0,0.6);
+            transition: all 0.5s ease;
+        }
+
+        .gallery-item img { 
+            width: 100%; 
+            height: 100%; 
+            object-fit: cover; 
+            transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1); 
+        }
+
+        .gallery-item:hover { 
+            transform: translateY(-10px) scale(1.02); 
+            border-color: var(--gold-main);
+            box-shadow: 0 25px 55px rgba(245, 158, 11, 0.3); 
+        }
+
+        .gallery-item:hover img { 
+            transform: scale(1.12); 
+        }
+
+        /* PROGRAMME ROYALE */
+        .prog-timeline {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 35px;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        .prog-card {
+            background: var(--bg-card);
+            border: 1px solid var(--glass-border);
+            padding: 45px 35px;
+            border-radius: 26px;
+            text-align: center;
+            transition: all 0.4s ease;
+            backdrop-filter: blur(15px);
+        }
+
+        .prog-card:hover {
+            transform: translateY(-8px);
+            background: rgba(245, 158, 11, 0.08);
+            border-color: var(--gold-main);
+            box-shadow: 0 20px 40px rgba(245, 158, 11, 0.2);
+        }
+
+        .prog-icon {
+            font-size: 2.5rem;
+            color: var(--gold-main);
+            margin-bottom: 20px;
+            filter: drop-shadow(0 0 10px rgba(245, 158, 11, 0.5));
+        }
+
+        .prog-time {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.7rem;
+            color: var(--gold-light);
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+
+        /* BOUTON LUXE DORÉ */
+        .btn-gold {
+            background: var(--gold-gradient);
+            color: #05070C;
+            font-family: 'Playfair Display', serif;
+            font-weight: 700;
+            font-size: 1.15rem;
+            padding: 18px 50px;
+            border-radius: 50px;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 12px 35px rgba(245, 158, 11, 0.35);
+            transition: all 0.35s ease;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            display: inline-flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .btn-gold:hover {
+            transform: translateY(-5px) scale(1.03);
+            box-shadow: 0 22px 50px rgba(245, 158, 11, 0.55);
+            background: linear-gradient(135deg, #FFFBEB 0%, #F59E0B 100%);
+        }
+
+        /* MODAL RSVP */
+        .modal-overlay { 
+            position: fixed; 
+            inset: 0; 
+            display: none; 
+            justify-content: center; 
+            align-items: center; 
+            background: rgba(2, 4, 8, 0.88); 
+            backdrop-filter: blur(15px);
+            z-index: 1000; 
+            padding: 20px;
+        }
+        .modal-overlay.active { display: flex; }
+
+        .modal-content { 
+            width: 100%; 
+            max-width: 550px; 
+            background: #090D18; 
+            border-radius: 30px; 
+            padding: 45px; 
+            border: 1px solid var(--glass-border); 
+            box-shadow: 0 35px 100px rgba(0, 0, 0, 0.95), 0 0 30px rgba(245, 158, 11, 0.2); 
+            position: relative;
+            animation: modalIn 0.4s ease forwards;
+        }
+
+        @keyframes modalIn {
+            from { opacity: 0; transform: translateY(40px) scale(0.92); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .close-btn { 
+            position: absolute;
+            top: 20px;
+            right: 25px;
+            font-size: 2rem;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: color 0.3s;
+        }
+        .close-btn:hover { color: var(--gold-main); }
+
+        .form-group { margin-bottom: 22px; text-align: left; }
+        .form-group label { font-size: 0.88rem; color: var(--text-muted); margin-bottom: 8px; display: block; }
+        
+        .form-control { 
+            width: 100%; 
+            padding: 15px 20px; 
+            background: rgba(255, 255, 255, 0.04); 
+            border-radius: 14px; 
+            border: 1px solid rgba(255, 255, 255, 0.12); 
+            color: var(--text-light); 
+            font-size: 0.98rem;
+            transition: all 0.3s;
+        }
+        .form-control:focus { 
+            outline: none; 
+            border-color: var(--gold-main); 
+            box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.2); 
+            background: rgba(255, 255, 255, 0.07);
+        }
+
+        /* Champ code secret spécifique (maquette mobile) */
+        #secretCodeInput {
+            width: 100%;
+            padding: 12px 16px;
+            background: rgba(7, 10, 16, 0.55);
+            border-radius: 14px;
+            border: 2px solid rgba(245, 158, 11, 0.38);
+            color: var(--text-light);
+            font-size: 0.98rem;
+            font-weight: 700;
+            text-align: center;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            box-shadow: inset 0 4px 12px rgba(0,0,0,0.45), 0 8px 22px rgba(245,158,11,0.06);
+        }
+
+        #secretCodeInput::placeholder {
+            color: rgba(248,250,252,0.38);
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+
+        /* Style du bouton Déverrouiller (taille réduite) */
+        #btnCheckCode {
+            padding: 12px 18px;
+            font-size: 0.98rem;
+            max-width: 320px;
+        }
+
+        /* Responsive: garder le même rendu sur mobile et desktop */
+        @media (max-width: 600px) {
+            .modal-content { max-width: 92%; padding: 28px; border-radius: 20px; }
+            #secretCodeInput { padding: 12px 14px; font-size: 0.98rem; letter-spacing: 4px; }
+            #btnCheckCode {
+                display: block !important;
+                width: 100% !important;
+                min-width: 0 !important;
+                padding: 12px 16px !important;
+                font-size: 0.98rem !important;
+                box-shadow: 0 14px 30px rgba(245,158,11,0.12) !important;
+            }
+            .modal-content .close-btn { right: 18px; top: 14px; }
+        }
+
+        .radio-group { display: flex; gap: 25px; margin-top: 10px; }
+        .radio-label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.95rem; }
+        .radio-label input { accent-color: var(--gold-main); width: 18px; height: 18px; }
+
+        .result-box { display: none; padding: 30px; border-radius: 20px; margin-top: 20px; }
+        .result-box.success { background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.4); color: #34D399; }
+        .result-box.error { background: rgba(244, 63, 94, 0.12); border: 1px solid rgba(244, 63, 94, 0.4); color: #FB7185; }
+
+        /* FOOTER */
+        footer {
+            padding: 50px;
+            text-align: center;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            position: relative;
+            z-index: 2;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ENVELOPE LANDING GATE OVERLAY -->
+    <div id="envelope-gate" class="envelope-gate-container">
+        <div class="envelope-content-box">
+            <div style="margin-bottom: 15px;">
+                <span style="font-size: 0.85rem; letter-spacing: 5px; text-transform: uppercase; color: var(--gold-main); font-weight: 600;">
+                    <i class="fa-solid fa-crown" style="margin-right: 6px;"></i> Invitation Officielle de Mariage <i class="fa-solid fa-crown" style="margin-left: 6px;"></i>
+                </span>
+                <h1 class="font-script" style="font-size: clamp(3.2rem, 9vw, 5.5rem); margin-top: 5px; margin-bottom: 0;">Rebecca &amp; Jacques</h1>
+                <p style="color: var(--text-muted); font-size: 0.95rem; margin-top: 6px;">Votre enveloppe est prête. Confirmez votre présence et vous pourrez revenir ouvrir l'invitation à tout moment.</p>
+            </div>
+
+            <!-- 3D ENVELOPE ARTWORK -->
+            <div class="envelope-3d-wrapper" id="envelope3D" onclick="envelopeClickHandler()">
+                <!-- BACK OF ENVELOPE -->
+                <div class="env-back"></div>
+                
+                <!-- LETTER INSIDE THAT SLIDES OUT -->
+                <div class="env-letter" id="envLetter">
+                    <div class="env-letter-content">
+                        <i class="fa-solid fa-gem" style="color: var(--gold-main); font-size: 1.6rem;"></i>
+                        <h2 class="font-serif" style="color: #78350f; font-size: 1.25rem; margin-top: 6px; font-weight: 700;">Invitation VIP</h2>
+                        <p style="font-size: 0.8rem; color: #92400e; margin-top: 4px;">Nous avons l'honneur de vous convier à notre union.</p>
+                        <div style="font-family: 'Alex Brush', cursive; font-size: 2rem; color: #b45309; margin-top: 6px;">12 Septembre 2026</div>
+                    </div>
+                </div>
+
+                <!-- FRONT FLAPS OF ENVELOPE -->
+                <div class="env-front-left"></div>
+                <div class="env-front-right"></div>
+                <div class="env-front-bottom"></div>
+                
+                <!-- TOP FLAP THAT OPENS IN 3D -->
+                <div class="env-top-flap" id="envTopFlap"></div>
+
+                <!-- GOLDEN WAX SEAL IN CENTER -->
+                <div class="wax-seal" id="waxSeal">
+                    <div class="wax-seal-inner">
+                        <span style="font-family: 'Cinzel Decorative', serif; font-size: 1.05rem; font-weight: 700; color: #fff;">R &amp; J</span>
+                        <i class="fa-solid fa-lock wax-lock-icon"></i>
+                    </div>
+                    <div class="wax-seal-pulse"></div>
+                </div>
+            </div>
+
+            <!-- BOUTON D'ACCÈS PAR CODE SECRET (Affiché sur l'enveloppe) -->
+            <div style="margin-top: 28px;">
+                <button class="btn-gold" style="width: 100%; max-width: 520px; padding: 20px 36px; border-radius: 50px; font-size: 1.05rem; letter-spacing: 4px; text-transform: uppercase; display: inline-flex; align-items: center; justify-content: center; gap: 16px; box-shadow: 0 18px 40px rgba(245,158,11,0.15);" onclick="promptSecretCode()">
+                    <i class="fa-solid fa-key" style="color: #05070C; font-size: 1.05rem;"></i>
+                    SAISIR LE CODE SECRET D'INVITATION
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- PARTICULES DE CŒURS DORÉS VOLANTS -->
+    <div id="hearts-container"></div>
+
+    <!-- SECRET CODE PROMPT MODAL -->
+    <div class="modal-overlay" id="codeModal" style="z-index: 10001;">
+        <div class="modal-content" style="max-width: 440px; display:flex; flex-direction:column; justify-content:space-between; min-height:420px;">
+            <span class="close-btn" onclick="closeCodeModal()">&times;</span>
+            <div style="text-align: center; margin-bottom: 12px;">
+                <div style="width: 60px; height: 60px; border-radius: 50%; background: rgba(245, 158, 11, 0.15); border: 1px solid var(--gold-main); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px;">
+                    <i class="fa-solid fa-shield-halved" style="font-size: 1.8rem; color: var(--gold-main);"></i>
+                </div>
+                <h3 class="font-serif" style="font-size: 1.6rem; color: var(--gold-light);">Accès Sécurisé</h3>
+            </div>
+
+            <form id="codeForm" onsubmit="validerCodeSecret(event)" style="width:100%;">
+                <div style="margin: 6px 6px 8px 6px; color: var(--text-muted); font-size:0.95rem; text-align:center;">
+                    Saisissez le code secret envoyé par l'administrateur pour ouvrir votre enveloppe.
+                </div>
+
+                <div style="margin: 6px 6px 0 6px;">
+                    <label style="display:block; margin-bottom:10px; color:var(--gold-light); font-weight:700;"><i class="fa-solid fa-key" style="margin-right: 8px; color: var(--gold-main);"></i>Code Secret</label>
+                    <input type="text" id="secretCodeInput" class="form-control" placeholder="EX: VIP2026" style="width: 100%;" required>
+                </div>
+
+                <div id="codeErrorBox" style="display: none; color: #fb7185; font-size: 0.85rem; text-align: center; margin-top: 12px; font-weight: 600;"></div>
+
+                <div style="flex:1 1 auto;"></div>
+
+                <div style="display:flex; justify-content:center; margin-top:18px; padding-bottom:8px;">
+                    <button type="submit" id="btnCheckCode" class="btn-gold" style="width:100%; max-width:320px; padding: 12px 18px; border-radius: 50px; font-size: 0.98rem; letter-spacing: 1.2px; text-transform: uppercase; display: inline-flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 14px 30px rgba(245,158,11,0.12);">
+                        <i class="fa-solid fa-envelope-open-text"></i> DÉVERROUILLER L'ENVELOPPE
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 1. HERO SECTION -->
+    <section class="hero">
+        <div class="hero-card reveal">
+            <div class="section-tag"><i class="fa-solid fa-crown"></i> Invitation VIP Officielle <i class="fa-solid fa-crown"></i></div>
+            <h1 class="font-script">Rebecca &amp; Jacques</h1>
+            <p class="font-serif" style="font-size: 1.3rem; letter-spacing: 4px; color: var(--gold-light); margin-top: 12px;">
+                SE MARIENT
+            </p>
+            <div class="hero-date-badge">
+                <i class="fa-solid fa-calendar-heart" style="color: var(--gold-main);"></i> Samedi 12 Septembre 2026
+            </div>
+
+            <!-- COMPTE À REBOURS -->
+            <div class="countdown-container">
+                <div class="count-box"><div class="count-num" id="cd-days">00</div><div class="count-label">Jours</div></div>
+                <div class="count-box"><div class="count-num" id="cd-hours">00</div><div class="count-label">Heures</div></div>
+                <div class="count-box"><div class="count-num" id="cd-mins">00</div><div class="count-label">Minutes</div></div>
+                <div class="count-box"><div class="count-num" id="cd-secs">00</div><div class="count-label">Secondes</div></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2. NOTRE HISTOIRE -->
+    <section id="histoire">
+        <div class="section-tag reveal"><i class="fa-solid fa-heart"></i> Notre Amour</div>
+        <h2 class="section-title reveal">Le Début de l'Aventure</h2>
+        <div class="divider reveal"></div>
+
+        <div class="story-container reveal">
+            <p class="font-serif" style="font-size: 1.35rem; font-style: italic; color: var(--gold-light); margin-bottom: 25px;">
+                "Deux âmes, un seul cœur et une promesse gravée pour l'éternité."
+            </p>
+            <p style="color: var(--text-muted); margin-bottom: 18px; font-size: 1.05rem;">
+                C'est avec une joie immense et un amour infini que nous vous invitons à célébrer le plus beau chapitre de notre vie. Après tant de moments magiques et de rires partagés, nous scellerons notre union entourés des personnes les plus précieuses à nos yeux.
+            </p>
+            <p style="color: var(--text-muted); font-size: 1.05rem;">
+                Votre présence honorera notre fête et illuminera cette journée inoubliable.
+            </p>
+        </div>
+    </section>
+
+    <!-- 3. GALERIE PHOTOS ROYALE -->
+    <section id="photos">
+        <div class="section-tag reveal"><i class="fa-solid fa-gem"></i> Album Souvenir</div>
+        <h2 class="section-title reveal">Nos Moments Privilégiés</h2>
+        <div class="divider reveal"></div>
+
+        <div class="gallery-grid reveal">
+            <div class="gallery-item"><img src="https://images.unsplash.com/photo-1522673607200-164d1b6ce486?auto=format&fit=crop&w=800&q=80" alt="Couple 1"></div>
+            <div class="gallery-item"><img src="https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=800&q=80" alt="Couple 2"></div>
+            <div class="gallery-item"><img src="https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=800&q=80" alt="Decoration"></div>
+            <div class="gallery-item"><img src="https://images.unsplash.com/photo-1583939003579-730e3918a45a?auto=format&fit=crop&w=800&q=80" alt="Alliance"></div>
+        </div>
+    </section>
+
+    <!-- 4. PROGRAMME DE GALA -->
+    <section id="programme">
+        <div class="section-tag reveal"><i class="fa-solid fa-clock"></i> Déroulement</div>
+        <h2 class="section-title reveal">Le Programme de la Journée</h2>
+        <div class="divider reveal"></div>
+
+        <div class="prog-timeline reveal">
+            <div class="prog-card">
+                <i class="fa-solid fa-ring prog-icon"></i>
+                <div class="prog-time">15h00</div>
+                <h3 class="font-serif" style="font-size: 1.35rem;">Cérémonie Laïque</h3>
+                <p style="color: var(--text-muted); font-size: 0.95rem; margin-top: 10px;">Échange des vœux solennels dans les jardins du Domaine.</p>
+            </div>
+            <div class="prog-card">
+                <i class="fa-solid fa-champagne-glasses prog-icon"></i>
+                <div class="prog-time">17h30</div>
+                <h3 class="font-serif" style="font-size: 1.35rem;">Cocktail Dînatoire</h3>
+                <p style="color: var(--text-muted); font-size: 0.95rem; margin-top: 10px;">Rafraîchissements, animations gourmandes & musique d'ambiance.</p>
+            </div>
+            <div class="prog-card">
+                <i class="fa-solid fa-utensils prog-icon"></i>
+                <div class="prog-time">20h00</div>
+                <h3 class="font-serif" style="font-size: 1.35rem;">Dîner de Gala</h3>
+                <p style="color: var(--text-muted); font-size: 0.95rem; margin-top: 10px;">Repas gastronomique d'exception suivi de la soirée dansante VIP.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- 5. RSVP SECTION -->
+    <section class="rsvp-section">
+        <div class="section-tag reveal"><i class="fa-solid fa-ticket-simple"></i> Confirmation</div>
+        <h2 class="section-title reveal">Réservez Votre Accès VIP</h2>
+        <div class="divider reveal"></div>
+        <p class="reveal" style="color: var(--text-muted); max-width: 550px; margin-bottom: 35px; font-size: 1.05rem;">
+            Afin d'assurer le meilleur accueil à nos précieux invités, veuillez valider votre présence en vérifiant votre nom dans notre liste officielle.
+        </p>
+        <button id="rsvpCTA" class="btn-gold reveal" onclick="openModal()">
+            <i class="fa-solid fa-heart"></i> Confirmer ma présence
+        </button>
+    </section>
+
+    <!-- MODAL RSVP -->
+    <div class="modal-overlay" id="rsvpModal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal()">&times;</span>
+            <h3 class="font-serif" style="font-size: 1.8rem; color: var(--gold-light); margin-bottom: 6px;">Vérification d'Invitation</h3>
+            <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 30px;">Saisissez vos informations pour consulter votre table et valider votre réservation.</p>
+
+            <form id="rsvpForm" onsubmit="verifierInvite(event)">
+                <div class="form-group">
+                    <label><i class="fa-solid fa-user" style="margin-right: 8px; color: var(--gold-main);"></i>Nom</label>
+                    <input type="text" id="nom" class="form-control" placeholder="ex: KABAMBA" required>
+                </div>
+                <div class="form-group">
+                    <label><i class="fa-solid fa-user-tag" style="margin-right: 8px; color: var(--gold-main);"></i>Postnom</label>
+                    <input type="text" id="postnom" class="form-control" placeholder="ex: ILUNGA" required>
+                </div>
+                <div class="form-group">
+                    <label><i class="fa-solid fa-signature" style="margin-right: 8px; color: var(--gold-main);"></i>Prénom</label>
+                    <input type="text" id="prenom" class="form-control" placeholder="ex: Jean" required>
+                </div>
+                <div class="form-group">
+                    <label><i class="fa-solid fa-phone" style="margin-right: 8px; color: var(--gold-main);"></i>Numéro de Téléphone</label>
+                    <input type="tel" id="telephone" class="form-control" placeholder="ex: 0990000000" required>
+                </div>
+                <div class="form-group">
+                    <label><i class="fa-solid fa-heart" style="margin-right: 8px; color: var(--gold-main);"></i>Statut</label>
+                    <div class="radio-group">
+                        <label class="radio-label">
+                            <input type="radio" name="statut" value="Célibataire" checked> Célibataire
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="statut" value="En couple"> En couple
+                        </label>
+                    </div>
+                </div>
+
+                <button type="submit" id="btnSubmit" class="btn-gold" style="width: 100%; margin-top: 20px; justify-content: center;">
+                    Vérifier mon invitation
+                </button>
+            </form>
+
+            <div id="resultBox" class="result-box"></div>
+        </div>
+    </div>
+
+    <!-- 6. SECTION LIVRE D'OR / SOUHAITS -->
+    <section id="livre-dor" class="reveal">
+        <div class="section-tag"><i class="fa-solid fa-crown"></i> Livre d'Or &amp; Vœux <i class="fa-solid fa-crown"></i></div>
+        <h2 class="section-title">Souhaits des Invités</h2>
+        <div class="divider"></div>
+        <p style="color: var(--text-muted); max-width: 600px; margin-bottom: 40px; font-size: 1rem;">
+            Laissez une bénédiction, un mot doux ou un précieux souvenir pour célébrer notre union.
+        </p>
+
+        <!-- FORMULAIRE SOUHAIT -->
+        <div style="width: 100%; max-width: 680px; background: var(--bg-card); backdrop-filter: blur(15px); border: 1px solid var(--glass-border); padding: 35px; border-radius: 24px; box-shadow: var(--glass-shadow); margin-bottom: 50px; text-align: left;">
+            <h3 class="font-serif" style="color: var(--gold-light); font-size: 1.4rem; margin-bottom: 20px; text-align: center;">
+                <i class="fa-solid fa-feather-pointed" style="color: var(--gold-main); margin-right: 8px;"></i> Écrire dans le Livre d'Or
+            </h3>
+            
+            <form id="wishForm" onsubmit="publierSouhait(event)">
+                <div class="form-group">
+                    <label><i class="fa-solid fa-user" style="margin-right: 8px; color: var(--gold-main);"></i>Votre Nom complet</label>
+                    <input type="text" id="wish_guest_name" class="form-control" placeholder="ex: Famille KABAMBA ou Jean &amp; Marie" required>
+                </div>
+                <div class="form-group">
+                    <label><i class="fa-solid fa-comment-dots" style="margin-right: 8px; color: var(--gold-main);"></i>Votre message ou vœu</label>
+                    <textarea id="wish_content" class="form-control" rows="4" placeholder="Écrivez vos vœux les plus chaleureux pour les mariés..." required style="resize: vertical;"></textarea>
+                </div>
+
+                <div id="wishMsgBox" style="display: none; margin-bottom: 15px; font-size: 0.9rem; text-align: center; font-weight: 600;"></div>
+
+                <button type="submit" id="btnPostWish" class="btn-gold" style="width: 100%; justify-content: center; padding: 14px;">
+                    <i class="fa-solid fa-paper-plane" style="margin-right: 8px;"></i> Publier mon Vœu
+                </button>
+            </form>
+        </div>
+
+        <!-- LISTE DYNAMIQUE DES SOUHAITS -->
+        <div style="width: 100%; max-width: 900px;">
+            <div id="wishesGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px;">
+                <div style="grid-column: 1/-1; color: var(--text-muted); font-size: 0.95rem;">Chargement des vœux du Livre d'Or...</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer>
+        <p class="font-script" style="font-size: 2.4rem; margin-bottom: 8px;">Rebeccay &amp; Jacques</p>
+        <p>© 2026 - Invitation de Mariage de Prestige VIP. Avec tout notre amour.</p>
+    </footer>
+
+    <!-- SCRIPT JS -->
+    <script>
+        // Génération dynamique de cœurs volants dorés
+        const container = document.getElementById('hearts-container');
+        for (let i = 0; i < 20; i++) {
+            const heart = document.createElement('i');
+            heart.className = 'fa-solid fa-heart floating-heart';
+            heart.style.left = Math.random() * 100 + 'vw';
+            heart.style.animationDuration = (Math.random() * 8 + 8) + 's';
+            heart.style.animationDelay = (Math.random() * 5) + 's';
+            heart.style.fontSize = (Math.random() * 1.2 + 0.6) + 'rem';
+            container.appendChild(heart);
+        }
+
+        // Intersection Observer pour animations fluides au scroll
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('active');
+                }
+            });
+        }, { threshold: 0.1 });
+
+        document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+        // Compte à Rebours (Mariage le 12 Septembre 2026)
+        function updateCountdown() {
+            const weddingDate = new Date('2026-09-12T15:00:00').getTime();
+            const now = new Date().getTime();
+            const diff = weddingDate - now;
+
+            if (diff > 0) {
+                const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+                const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                const secs = Math.floor((diff % (1000 * 60)) / 1000);
+
+                document.getElementById('cd-days').innerText = String(days).padStart(2, '0');
+                document.getElementById('cd-hours').innerText = String(hours).padStart(2, '0');
+                document.getElementById('cd-mins').innerText = String(mins).padStart(2, '0');
+                document.getElementById('cd-secs').innerText = String(secs).padStart(2, '0');
+            }
+        }
+        setInterval(updateCountdown, 1000);
+        updateCountdown();
+
+        // Gestion du Modal
+        function openModal() {
+            document.getElementById('rsvpModal').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeModal() {
+            document.getElementById('rsvpModal').classList.remove('active');
+            document.body.style.overflow = '';
+            document.getElementById('resultBox').style.display = 'none';
+            document.getElementById('rsvpForm').style.display = 'block';
+            document.getElementById('rsvpForm').reset();
+        }
+
+        document.getElementById('rsvpModal').addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+
+        // Envoi vers l'API Backend Flask
+        async function verifierInvite(event) {
+            event.preventDefault();
+
+            const btnSubmit = document.getElementById('btnSubmit');
+            btnSubmit.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Vérification en cours...`;
+            btnSubmit.disabled = true;
+
+            const payload = {
+                nom: document.getElementById('nom').value,
+                postnom: document.getElementById('postnom').value,
+                prenom: document.getElementById('prenom').value,
+                telephone: document.getElementById('telephone').value,
+                statut: document.querySelector('input[name="statut"]:checked')?.value || 'Célibataire'
+            };
+
+            const resultBox = document.getElementById('resultBox');
+            const form = document.getElementById('rsvpForm');
+
+            try {
+                const response = await fetch('/api/verifi-guest', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+                form.style.display = 'none';
+                resultBox.style.display = 'block';
+
+                if (response.ok && data.success) {
+                    sessionStorage.setItem('invitationUnlocked', 'true');
+                    const gate = document.getElementById('envelope-gate');
+                    if (gate) gate.classList.add('unlocked');
+                    const rsvpCTA = document.getElementById('rsvpCTA');
+                    if (rsvpCTA) rsvpCTA.style.display = 'none';
+
+                    resultBox.className = "result-box success";
+                    resultBox.innerHTML = `
+                        <h3 class="font-serif" style="color:#34D399; font-size:1.5rem;"><i class="fa-solid fa-circle-check" style="color:#34D399; margin-right:8px;"></i> Accès VIP Confirmé</h3>
+                        <p style="margin-top:10px; font-size:1.05rem;">Enchanté(e) <strong>${data.guest.prenom} ${data.guest.nom}</strong> ! Votre place est réservée.</p>
+                        <hr style="border-color: rgba(255,255,255,0.15); margin: 18px 0;">
+                        <p style="font-size:1.05rem;"><i class="fa-solid fa-map-pin" style="margin-right:8px;"></i> Table attribuée : <strong>${data.guest.table}</strong></p>
+                        <p style="font-size:1.05rem;"><i class="fa-solid fa-ticket-simple" style="margin-right:8px;"></i> Places réservées : <strong>${data.guest.place}</strong></p>
+                    `;
+                } else {
+                    resultBox.className = "result-box error";
+                    resultBox.innerHTML = `
+                        <h3 class="font-serif" style="color:#FB7185; font-size:1.4rem;"><i class="fa-solid fa-xmark" style="margin-right:8px;"></i> Accès Non Trouvé</h3>
+                        <p style="margin-top:10px; font-size:0.95rem;">${data.message}</p>
+                        <button class="btn-gold" style="padding: 12px 30px; font-size:0.9rem; margin-top:20px;" onclick="closeModal()">Réessayer</button>
+                    `;
+                }
+                } catch (error) {
+                console.error("Erreur serveur :", error);
+                form.style.display = 'none';
+                resultBox.style.display = 'block';
+                resultBox.className = "result-box error";
+                    resultBox.innerHTML = `
+                    <h3 class="font-serif" style="color:#FB7185; font-size:1.4rem;"><i class="fa-solid fa-triangle-exclamation" style="margin-right:8px;"></i> Erreur de connexion</h3>
+                    <p style="margin-top:10px; font-size:0.95rem;">Impossible de se connecter au serveur backend.</p>
+                    <button class="btn-gold" style="padding: 12px 30px; font-size:0.9rem; margin-top:20px;" onclick="closeModal()">Réessayer</button>
+                `;
+            } finally {
+                btnSubmit.innerHTML = `<i class="fa-solid fa-heart"></i> Vérifier mon invitation`;
+                btnSubmit.disabled = false;
+            }
+        }
+        // Gestion du Code Secret pour l'enveloppe
+        function envelopeClickHandler() {
+            const unlocked = sessionStorage.getItem('invitationUnlocked') === 'true';
+            const env3D = document.getElementById('envelope3D');
+            const gate = document.getElementById('envelope-gate');
+            if (unlocked) {
+                if (env3D) env3D.classList.toggle('opened');
+                if (gate && env3D && env3D.classList.contains('opened')) gate.classList.add('unlocked');
+            } else {
+                promptSecretCode();
+            }
+        }
+
+        function promptSecretCode() {
+            const modal = document.getElementById('codeModal');
+            if (!modal) return;
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+            const input = document.getElementById('secretCodeInput');
+            if (input) input.focus();
+        }
+
+        function closeCodeModal() {
+            const modal = document.getElementById('codeModal');
+            if (!modal) return;
+            modal.classList.remove('active');
+            document.body.style.overflow = '';
+            const err = document.getElementById('codeErrorBox');
+            if (err) { err.style.display = 'none'; err.innerText = ''; }
+            const form = document.getElementById('codeForm');
+            if (form) form.reset();
+        }
+
+        async function validerCodeSecret(event) {
+            event.preventDefault();
+            const codeInputEl = document.getElementById('secretCodeInput');
+            const btnCheck = document.getElementById('btnCheckCode');
+            const errBox = document.getElementById('codeErrorBox');
+            if (!codeInputEl || !btnCheck || !errBox) return;
+
+            const code = codeInputEl.value.trim();
+            if (!code) {
+                errBox.style.display = 'block';
+                errBox.innerText = 'Veuillez saisir le code secret.';
+                return;
+            }
+
+            btnCheck.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Validation...`;
+            btnCheck.disabled = true;
+            errBox.style.display = 'none';
+
+            try {
+                const response = await fetch('/api/verify-code', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code })
+                });
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    closeCodeModal();
+                    const env3D = document.getElementById('envelope3D');
+                    if (env3D) env3D.classList.add('opened');
+                    // If the code corresponds to a guest who already confirmed, hide RSVP CTA
+                    if (data.guest && data.guest.confirme) {
+                        const rsvpCTA = document.getElementById('rsvpCTA');
+                        if (rsvpCTA) rsvpCTA.style.display = 'none';
+                    }
+                    setTimeout(() => {
+                        const gate = document.getElementById('envelope-gate');
+                        if (gate) gate.classList.add('unlocked');
+                        sessionStorage.setItem('invitationUnlocked', 'true');
+                    }, 900);
+                } else {
+                    errBox.style.display = 'block';
+                    errBox.innerText = data.message || 'Code secret incorrect.';
+                }
+            } catch (err) {
+                console.error(err);
+                errBox.style.display = 'block';
+                errBox.innerText = 'Erreur réseau. Veuillez réessayer.';
+            } finally {
+                btnCheck.innerHTML = `<i class="fa-solid fa-envelope-open-text"></i> Déverrouiller`;
+                btnCheck.disabled = false;
+            }
+        }
+
+        // fermer le modal lorsqu'on clique hors du contenu
+        (function(){
+            const modal = document.getElementById('codeModal');
+            if (!modal) return;
+            modal.addEventListener('click', function(e){ if (e.target === this) closeCodeModal(); });
+        })();
+
+        // Charger les vœux du Livre d'Or — rendu en cœurs flottants
+        async function loadPublicWishes() {
+            const grid = document.getElementById('wishesGrid');
+            if (!grid) return;
+
+            try {
+                const res = await fetch('/api/wishes');
+                const data = await res.json();
+
+                if (data.success && data.wishes && data.wishes.length > 0) {
+                    grid.innerHTML = '';
+                    grid.style.position = 'relative';
+                    grid.style.minHeight = '260px';
+
+                    data.wishes.forEach((w, idx) => {
+                        const heart = document.createElement('div');
+                        heart.className = 'wish-heart';
+                        // random position within the grid area
+                        const left = 6 + Math.random() * 88; // percent
+                        const top = 6 + Math.random() * 70; // percent
+                        heart.style.left = left + '%';
+                        heart.style.top = top + '%';
+                        // small variation animation
+                        heart.style.animation = `floatAround ${4 + Math.random()*4}s ease-in-out ${Math.random()*2}s infinite`;
+
+                        // create SVG heart shape
+                        const ns = 'http://www.w3.org/2000/svg';
+                        const svg = document.createElementNS(ns, 'svg');
+                        svg.setAttribute('viewBox', '0 0 32 29.6');
+                        svg.classList.add('heart-svg');
+                        const path = document.createElementNS(ns, 'path');
+                        path.setAttribute('d', 'M23.6,0c-3.4,0-5.8,2.3-7.6,4.6C14.2,2.3,11.8,0,8.4,0C3.7,0,0,3.7,0,8.4c0,4.2,3.4,7.5,8.6,12.3 c3.3,3,6.1,5.6,7.4,6.9c1.3-1.3,4.1-3.9,7.4-6.9C28.6,15.9,32,12.6,32,8.4C32,3.7,28.3,0,23.6,0z');
+                        path.setAttribute('fill', 'url(#gHeart)');
+                        svg.appendChild(path);
+
+                        // gradient defs
+                        const defs = document.createElementNS(ns, 'defs');
+                        const grad = document.createElementNS(ns, 'linearGradient');
+                        grad.setAttribute('id', 'gHeart');
+                        grad.setAttribute('x1', '0');
+                        grad.setAttribute('y1', '0');
+                        grad.setAttribute('x2', '1');
+                        grad.setAttribute('y2', '1');
+                        const stop1 = document.createElementNS(ns, 'stop'); stop1.setAttribute('offset','0%'); stop1.setAttribute('stop-color','#FFF1D6');
+                        const stop2 = document.createElementNS(ns, 'stop'); stop2.setAttribute('offset','45%'); stop2.setAttribute('stop-color','#F6C85C');
+                        const stop3 = document.createElementNS(ns, 'stop'); stop3.setAttribute('offset','100%'); stop3.setAttribute('stop-color','#F59E0B');
+                        grad.appendChild(stop1); grad.appendChild(stop2); grad.appendChild(stop3);
+                        defs.appendChild(grad);
+                        svg.insertBefore(defs, svg.firstChild);
+
+                        // text inside heart
+                        const text = document.createElement('div');
+                        text.className = 'wish-text';
+                        text.textContent = w.content || '';
+
+                        const author = document.createElement('div');
+                        author.className = 'wish-author';
+                        author.textContent = w.guest_name || 'Anonyme';
+
+                        heart.appendChild(svg);
+                        heart.appendChild(text);
+                        heart.appendChild(author);
+
+                        // on click show rouleau modal with full wish
+                        heart.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            showWishScroll(w);
+                        });
+
+                        grid.appendChild(heart);
+                    });
+                } else {
+                    grid.innerHTML = `<div style="grid-column: 1/-1; color: var(--text-muted); font-size: 0.95rem;">Soyez le premier à laisser un message dans le Livre d'Or !</div>`;
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // Publier un vœu dans le Livre d'Or
+        async function publierSouhait(event) {
+            event.preventDefault();
+            const guestName = document.getElementById('wish_guest_name').value.trim();
+            const content = document.getElementById('wish_content').value.trim();
+            const btnPost = document.getElementById('btnPostWish');
+            const msgBox = document.getElementById('wishMsgBox');
+
+            btnPost.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Publication...`;
+            btnPost.disabled = true;
+            msgBox.style.display = 'none';
+
+            try {
+                const res = await fetch('/api/wishes', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ guest_name: guestName, content: content })
+                });
+                const data = await res.json();
+
+                msgBox.style.display = 'block';
+                if (res.ok && data.success) {
+                    msgBox.style.color = '#34D399';
+                    msgBox.innerText = data.message;
+                    document.getElementById('wishForm').reset();
+                    loadPublicWishes();
+                } else {
+                    msgBox.style.color = '#FB7185';
+                    msgBox.innerText = data.message || "Erreur lors de la publication.";
+                }
+            } catch (err) {
+                console.error(err);
+                msgBox.style.display = 'block';
+                msgBox.style.color = '#FB7185';
+                msgBox.innerText = "Erreur de connexion au serveur.";
+            } finally {
+                btnPost.innerHTML = `<i class="fa-solid fa-paper-plane" style="margin-right: 8px;"></i> Publier mon Vœu`;
+                btnPost.disabled = false;
+            }
+        }
+
+        // Initialisation globale
+        window.addEventListener('DOMContentLoaded', () => {
+            if (sessionStorage.getItem('invitationUnlocked') === 'true') {
+                const gate = document.getElementById('envelope-gate');
+                if (gate) gate.classList.add('unlocked');
+            }
+            loadPublicWishes();
+        });
+    </script>
+</body>
+</html>
