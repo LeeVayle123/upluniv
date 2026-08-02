@@ -137,6 +137,56 @@ try:
         );
     """)
 
+    # 7. Table teachers
+    print("Création de la table 'teachers'...")
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS teachers (
+            id SERIAL PRIMARY KEY,
+            matricule TEXT UNIQUE NOT NULL,
+            nom TEXT NOT NULL,
+            postnom TEXT NOT NULL,
+            prenom TEXT NOT NULL,
+            email TEXT,
+            telephone TEXT,
+            password TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
+
+    # 8. Table courses
+    print("Création de la table 'courses'...")
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS courses (
+            id SERIAL PRIMARY KEY,
+            teacher_username TEXT,
+            teacher_name TEXT,
+            course_name TEXT NOT NULL,
+            total_sessions INTEGER DEFAULT 1,
+            current_session INTEGER DEFAULT 0,
+            faculte TEXT NOT NULL,
+            parcours TEXT,
+            filiere TEXT,
+            promotion TEXT NOT NULL,
+            auditorium_code TEXT,
+            status TEXT DEFAULT 'ACTIVE',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
+
+    # 9. Table course_sessions
+    print("Création de la table 'course_sessions'...")
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS course_sessions (
+            id SERIAL PRIMARY KEY,
+            course_id INTEGER REFERENCES courses(id),
+            session_number INTEGER NOT NULL,
+            auditorium_code TEXT,
+            status TEXT DEFAULT 'ACTIVE',
+            started_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            ended_at TIMESTAMP
+        );
+    """)
+
     # Insertion des auditoires de base si la table est vide
     cursor.execute("SELECT COUNT(*) FROM auditoriums;")
     if cursor.fetchone()[0] == 0:

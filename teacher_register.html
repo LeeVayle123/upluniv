@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Créer un compte Enseignant - UPL</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #000080;
+            --primary-dark: #000040;
+            --secondary: #ff0000;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --radius-lg: 16px;
+            --radius-md: 12px;
+            --transition: all 0.2s ease;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: #f8fafc;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px 16px;
+            color: var(--text-main);
+        }
+
+        .register-card {
+            width: 100%;
+            max-width: 540px;
+            background: white;
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            box-shadow: 0 20px 40px -8px rgba(0, 0, 128, 0.15);
+            border: 1px solid #e2e8f0;
+        }
+
+        .header-section {
+            background: linear-gradient(160deg, var(--primary) 0%, var(--primary-dark) 100%);
+            padding: 24px;
+            color: white;
+            text-align: center;
+        }
+
+        .logo-img {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: 2px solid white;
+            margin-bottom: 8px;
+        }
+
+        .title {
+            font-size: 1.3rem;
+            font-weight: 700;
+        }
+
+        .form-section {
+            padding: 24px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+
+        .form-group-full {
+            grid-column: span 2;
+        }
+
+        .label {
+            display: block;
+            font-weight: 600;
+            font-size: 0.85rem;
+            margin-bottom: 4px;
+        }
+
+        .input-field {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: var(--radius-md);
+            font-size: 0.9rem;
+            font-family: inherit;
+        }
+
+        .input-field:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .btn-submit {
+            grid-column: span 2;
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: var(--radius-md);
+            font-size: 0.95rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: var(--transition);
+            margin-top: 8px;
+        }
+
+        .btn-submit:hover {
+            background: var(--secondary);
+        }
+
+        .alert-error {
+            padding: 12px;
+            background: #fee2e2;
+            color: #b91c1c;
+            border-radius: var(--radius-md);
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 16px;
+            text-align: center;
+            border: 1px solid #fecaca;
+        }
+
+        .footer-links {
+            margin-top: 16px;
+            text-align: center;
+        }
+
+        .footer-links a {
+            color: var(--primary);
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="register-card">
+        <div class="header-section">
+            <img src="{{ url_for('static', filename='logo_upl.png') }}" class="logo-img" alt="Logo UPL">
+            <h1 class="title">Inscription Enseignant</h1>
+            <p style="font-size: 0.8rem; opacity: 0.85;">Créer votre profil professeur UPL</p>
+        </div>
+        <div class="form-section">
+            {% if error %}
+            <div class="alert-error">{{ error }}</div>
+            {% endif %}
+
+            <form action="{{ url_for('teachers.teacher_register') }}" method="POST" class="form-grid">
+                <div class="form-group-full">
+                    <label class="label">Matricule Enseignant *</label>
+                    <input type="text" name="matricule" class="input-field" placeholder="Matricule*" required>
+                </div>
+
+                <div>
+                    <label class="label">Nom *</label>
+                    <input type="text" name="nom" class="input-field" placeholder="Votre nom..." required>
+                </div>
+
+                <div>
+                    <label class="label">Postnom *</label>
+                    <input type="text" name="postnom" class="input-field" placeholder="Votre postnom..." required>
+                </div>
+
+                <div class="form-group-full">
+                    <label class="label">Prénom *</label>
+                    <input type="text" name="prenom" class="input-field" placeholder="Votre prenom..." required>
+                </div>
+
+                <div>
+                    <label class="label">Email</label>
+                    <input type="email" name="email" class="input-field" placeholder="exemple@gmail.com">
+                </div>
+
+                <div>
+                    <label class="label">Téléphone</label>
+                    <input type="tel" name="telephone" class="input-field" placeholder="+243 000 000 0">
+                </div>
+
+                <div class="form-group-full">
+                    <label class="label">Mot de passe *</label>
+                    <input type="password" name="password" class="input-field" placeholder="••••••••" required>
+                </div>
+
+                <button type="submit" class="btn-submit">
+                    <i class="fa-solid fa-user-check"></i> Créer mon compte
+                </button>
+            </form>
+
+            <div class="footer-links">
+                <a href="{{ url_for('teachers.teacher_login') }}">Déjà un compte ? Se connecter</a>
+            </div>
+        </div>
+    </div>
+</body>
+
+</html>

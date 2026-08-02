@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ajouter un Cours - UPL</title>
+    <!-- Google Fonts & FontAwesome -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --primary: navy;
+            --primary-dark: navy;
+            --secondary: red;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --radius-lg: 16px;
+            --radius-md: 12px;
+            --transition: all 0.2s ease;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: #f8fafc;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+            color: var(--text-main);
+        }
+
+        /* VRAIE STRUCTURE 100% IDENTIQUE À REGISTER.HTML */
+        .conteneur-principal {
+            width: 95%;
+            max-width: 1050px;
+            min-height: 560px;
+            display: flex;
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            background: white;
+            box-shadow: 0 20px 40px -8px rgba(0, 0, 0, 0.18);
+            border: 1px solid #e2e8f0;
+        }
+
+        .panneau-lateral {
+            flex: 0 0 260px;
+            background: linear-gradient(160deg, var(--primary) 0%, #000040 100%);
+            padding: 35px 18px 20px 18px;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            text-align: center;
+        }
+
+        .conteneur-logo {
+            display: flex; justify-content: center; margin-bottom: 10px; position: relative; width: 140px; height: 140px;
+        }
+
+        .svg-circular-text { width: 100%; height: 100%; }
+
+        .logo-universitaire {
+            width: 75px; height: 75px; border-radius: 50%; object-fit: cover; border: 3px solid white;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); background: white; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+        }
+
+        .slogan { margin: 12px 0; font-size: 0.75rem; line-height: 1.4; opacity: 0.9; }
+
+        .sidebar-links {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 18px;
+            width: 100%;
+        }
+
+        .sidebar-links a {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 14px;
+            border-radius: 14px;
+            background: rgba(255,255,255,0.08);
+            color: white;
+            text-decoration: none;
+            font-weight: 600;
+            transition: background 0.2s ease, transform 0.2s ease;
+        }
+
+        .sidebar-links a:hover {
+            background: rgba(255,255,255,0.18);
+            transform: translateX(2px);
+        }
+
+        .sidebar-links .btn-logout-sidebar {
+            margin-top: auto;
+            background: rgba(255,255,255,0.12);
+            color: #f8fafc;
+        }
+
+        .formulaire-interne {
+            flex: 1; padding: 28px 36px; background: white; overflow-y: auto;
+        }
+
+        .titre-formulaire { font-size: 1.3rem; font-weight: 700; margin-bottom: 2px; }
+        .sous-titre-formulaire { color: var(--text-muted); font-size: 0.8rem; margin-bottom: 14px; }
+
+        .grille-formulaire {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+        }
+
+        .groupe-formulaire { margin-bottom: 2px; }
+        .groupe-formulaire.complet { grid-column: span 3; }
+
+        .etiquette-formulaire { display: block; font-size: 0.7rem; font-weight: 600; margin-bottom: 2px; color: var(--text-main); }
+        
+        .champ-formulaire {
+            width: 100%; padding: 10px 16px; border: 1px solid #e2e8f0; border-radius: 20px; font-size: 0.88rem; font-family: inherit; transition: var(--transition);
+        }
+        .champ-formulaire:focus { outline: none; border-color: navy; box-shadow: 0 0 0 4px rgba(0, 0, 128, 0.06); }
+
+        /* ===== CUSTOM DROPDOWN - STYLE ROULEAU ===== */
+        .custom-select-wrapper { position: relative; width: 100%; }
+        .custom-select-wrapper select { display: none; }
+        .custom-select-trigger {
+            width: 100%; padding: 10px 16px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 20px; font-size: 0.88rem; font-family: inherit;
+            display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); color: var(--text-muted); font-weight: 500; user-select: none;
+        }
+        .custom-select-trigger.has-value { color: var(--text-main); font-weight: 700; }
+        .custom-select-trigger:hover, .custom-select-wrapper.open .custom-select-trigger { border-color: navy; box-shadow: 0 0 0 4px rgba(0, 0, 128, 0.06); }
+        .custom-select-arrow { font-size: 0.78rem; color: navy; transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1); margin-left: 8px; flex-shrink: 0; }
+        .custom-select-wrapper.open .custom-select-arrow { transform: rotate(180deg); }
+
+        .custom-select-dropdown {
+            position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(20px);
+            border-radius: 20px; box-shadow: 0 15px 30px -10px rgba(0, 0, 128, 0.12); border: 1px solid rgba(0, 0, 128, 0.1); z-index: 1000;
+            overflow-y: auto; transform-origin: top; transform: scaleY(0); opacity: 0; visibility: hidden;
+            transition: transform 1.2s cubic-bezier(0.4, 0, 0.2, 1), opacity 1.2s cubic-bezier(0.4, 0, 0.2, 1), visibility 1.2s; max-height: 220px;
+        }
+        .custom-select-wrapper.open .custom-select-dropdown { transform: scaleY(1); opacity: 1; visibility: visible; }
+        .custom-select-option { padding: 11px 18px; cursor: pointer; transition: background 0.2s; font-size: 0.88rem; border-bottom: 1px solid #f8fafc; color: var(--text-main); }
+        .custom-select-option:hover { background: #f1f5f9; color: navy; }
+        .custom-select-option.selected { background: #e8eeff; color: navy; font-weight: 700; }
+
+        .bouton-validation {
+            grid-column: span 3; background: var(--primary); color: white; border: none; padding: 12px; border-radius: 12px; font-size: 13px; font-weight: 700; cursor: pointer; transition: var(--transition); margin-top: 10px;
+        }
+        .bouton-validation:hover { background: var(--secondary); }
+
+        .bouton-retour {
+            display: inline-flex; align-items: center; gap: 8px; color: var(--primary); text-decoration: none; font-weight: 600; font-size: 0.85rem; margin-top: 16px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="conteneur-principal">
+        <!-- PANNEAU LATERAL CONFORME A REGISTER.HTML -->
+        <aside class="panneau-lateral">
+            <div class="conteneur-logo">
+                <svg viewBox="0 0 100 100" class="svg-circular-text">
+                    <defs>
+                        <path id="circlePath" d="M 50, 50 m -38, 0 a 38, 38 0 1, 1 76, 0 a 38, 38 0 1, 1 -76, 0" />
+                    </defs>
+                    <text fill="white" font-weight="800" style="font-size: 5.5px; text-transform: uppercase; letter-spacing: 0.8px;">
+                        <textPath xlink:href="#circlePath">
+                            PROTESTANT UNIVERSITY OF LUBUMBASHI • PROTESTANT UNIVERSITY OF LUBUMBASHI •
+                        </textPath>
+                    </text>
+                </svg>
+                <img src="{{ url_for('static', filename='logo_upl.png') }}" class="logo-universitaire" alt="Logo UPL">
+            </div>
+            <div class="slogan">
+                <p>You shall know the truth, and the truth shall set you free.</p>
+            </div>
+            <nav class="sidebar-links">
+                <a href="{{ url_for('teachers.teacher_logout') }}" class="btn-logout-sidebar"><i class="fa-solid fa-arrow-right-from-bracket"></i> Déconnexion</a>
+            </nav>
+        </aside>
+
+        <!-- FORMULAIRE PRINCIPAL CONFORME À REGISTER.HTML -->
+        <main class="formulaire-interne">
+            <div class="formulaire-principal">
+                <h2 class="titre-formulaire">Ajout d'un Cours</h2>
+                <p class="sous-titre-formulaire">Enregistrez un nouveau cours et définissez les paramètres de séances.</p>
+            </div>
+
+            <form action="{{ url_for('teachers.add_course') }}" method="POST" class="grille-formulaire">
+                <div class="groupe-formulaire complet">
+                    <label class="etiquette-formulaire" for="course_name">Intitulé du Cours *</label>
+                    <input type="text" id="course_name" name="course_name" class="champ-formulaire" placeholder="Ex: Algorithmique et Structure de données" required>
+                </div>
+
+                <div class="groupe-formulaire complet">
+                    <label class="etiquette-formulaire" for="total_sessions">Nombre total de séances prévues *</label>
+                    <input type="number" id="total_sessions" name="total_sessions" class="champ-formulaire" min="1" max="50" value="10" required>
+                </div>
+
+                <!-- SELECTION EN CASCADE EXACTE DE REGISTER.HTML -->
+                <div class="groupe-formulaire complet">
+                    <label class="etiquette-formulaire" for="faculte">Faculté *</label>
+                    <div class="custom-select-wrapper">
+                        <select id="faculte" name="faculte" required>
+                            <option value="">---Sélectionner---</option>
+                            <option value="Faculté de sciences informatiques">Faculté de sciences informatiques</option>
+                            <option value="Faculté de polytechnique">Faculté de polytechnique</option>
+                            <option value="Faculté de theologie">Faculté de theologie</option>
+                            <option value="Faculté des sciences economiques">Faculté des sciences economiques</option>
+                            <option value="Faculté des lettres et sciences humaines">Faculté des lettres et sciences humaines</option>
+                            <option value="Ecole d'architecture">Ecole d'architecture</option>
+                            <option value="Faculté de droit">Faculté de droit</option>
+                            <option value="Faculté des sciences de l'information et de la communication">Faculté des sciences de l'information et de la communication</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="parcoursDiv" style="display:none;" class="groupe-formulaire complet">
+                    <label class="etiquette-formulaire" for="parcours">Choose your Path / Filière</label>
+                    <div class="custom-select-wrapper">
+                        <select id="parcours" name="parcours"></select>
+                    </div>
+                </div>
+
+                <div id="filiereDiv" style="display:none;" class="groupe-formulaire">
+                    <label class="etiquette-formulaire" for="filiere">Option / Spécialité</label>
+                    <div class="custom-select-wrapper">
+                        <select id="filiere" name="filiere">
+                            <option value="IA">IA</option>
+                            <option value="GL">GL</option>
+                            <option value="SI">SI</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="promotionDiv" style="display:none;" class="groupe-formulaire">
+                    <label class="etiquette-formulaire" for="promotion">Promotion *</label>
+                    <div class="custom-select-wrapper">
+                        <select id="promotion" name="promotion" required></select>
+                    </div>
+                </div>
+
+                <button type="submit" class="bouton-validation">Enregistrer le cours</button>
+            </form>
+
+        </main>
+    </div>
+
+    <script>
+        const facultyData = {
+            "Faculté de sciences informatiques": {
+                hasPaths: true,
+                paths: {
+                    "IAGE": { promotions: ["Bac1", "Bac2", "Bac3"], hasFiliere: false },
+                    "TECHNOLOGIE": { promotions: ["Bac1", "Bac2", "Bac3", "Bac4"], hasFiliere: true, filieres: ["IA", "GL", "SI"] }
+                }
+            },
+            "Faculté de polytechnique": {
+                hasPaths: true,
+                paths: {
+                    "Électromécanique": { promotions: ["Bac1", "Bac2", "Bac3", "Bac4"], hasFiliere: false },
+                    "Géomine": { promotions: ["Bac1", "Bac2", "Bac3", "Bac4"], hasFiliere: false },
+                    "GMP": { promotions: ["Bac1", "Bac2", "Bac3", "Bac4"], hasFiliere: false },
+                    "Architecture": { promotions: ["Bac1", "Bac2", "Bac3", "Bac4"], hasFiliere: false }
+                }
+            },
+            "Faculté des sciences economiques": {
+                hasPaths: true,
+                paths: {
+                    "Finance et Banque": { promotions: ["Bac1", "Bac2", "Bac3"], hasFiliere: false },
+                    "Marketing": { promotions: ["Bac1", "Bac2", "Bac3"], hasFiliere: false },
+                    "Management": { promotions: ["Bac1", "Bac2", "Bac3"], hasFiliere: false }
+                }
+            },
+            "Faculté de droit": { hasPaths: false, defaultParcours: "Droit", promotions: ["Bac1", "Bac2", "Bac3"] },
+            "Ecole d'architecture": { hasPaths: false, defaultParcours: "Architecture", promotions: ["Bac1", "Bac2", "Bac3", "Bac4"] },
+            "Faculté de theologie": { hasPaths: false, defaultParcours: "Théologie", promotions: ["Bac1", "Bac2", "Bac3"] },
+            "Faculté des lettres et sciences humaines": { hasPaths: false, defaultParcours: "Lettres", promotions: ["Bac1", "Bac2", "Bac3"] }
+        };
+
+        const faculteSelect = document.getElementById('faculte');
+        const parcoursDiv = document.getElementById('parcoursDiv');
+        const parcoursSelect = document.getElementById('parcours');
+        const filiereDiv = document.getElementById('filiereDiv');
+        const promotionDiv = document.getElementById('promotionDiv');
+        const promotionSelect = document.getElementById('promotion');
+
+        function refreshAllCustomDropdowns() {
+            document.querySelectorAll('.custom-select-wrapper').forEach(wrapper => {
+                const oldTrigger = wrapper.querySelector('.custom-select-trigger');
+                const oldDrop = wrapper.querySelector('.custom-select-dropdown');
+                if (oldTrigger) oldTrigger.remove();
+                if (oldDrop) oldDrop.remove();
+                buildCustomDropdown(wrapper);
+            });
+        }
+
+        faculteSelect.addEventListener('change', function() {
+            const fac = this.value;
+            parcoursSelect.innerHTML = ''; promotionSelect.innerHTML = '';
+            parcoursDiv.style.display = 'none'; filiereDiv.style.display = 'none'; promotionDiv.style.display = 'none';
+
+            if (!fac || !facultyData[fac]) return;
+            const data = facultyData[fac];
+            if (data.hasPaths) {
+                parcoursDiv.style.display = 'block';
+                parcoursSelect.innerHTML = '<option value="">---Sélectionner---</option>';
+                Object.keys(data.paths).forEach(p => { parcoursSelect.innerHTML += `<option value="${p}">${p}</option>`; });
+            } else {
+                promotionDiv.style.display = 'block';
+                promotionSelect.innerHTML = '<option value="">---Sélectionner---</option>';
+                data.promotions.forEach(pr => { promotionSelect.innerHTML += `<option value="${pr}">${pr}</option>`; });
+            }
+            refreshAllCustomDropdowns();
+        });
+
+        parcoursSelect.addEventListener('change', function() {
+            const fac = faculteSelect.value; const parc = this.value;
+            promotionSelect.innerHTML = ''; filiereDiv.style.display = 'none'; promotionDiv.style.display = 'none';
+
+            if (!fac || !parc || !facultyData[fac] || !facultyData[fac].paths[parc]) return;
+            const pathObj = facultyData[fac].paths[parc];
+            if (pathObj.hasFiliere) filiereDiv.style.display = 'block';
+            promotionDiv.style.display = 'block';
+            promotionSelect.innerHTML = '<option value="">---Sélectionner---</option>';
+            pathObj.promotions.forEach(pr => { promotionSelect.innerHTML += `<option value="${pr}">${pr}</option>`; });
+            refreshAllCustomDropdowns();
+        });
+
+        // MOTEUR ROULEAU EXACT DE REGISTER.HTML
+        function buildCustomDropdown(wrapper) {
+            const select = wrapper.querySelector('select');
+            if (!select || wrapper.querySelector('.custom-select-trigger')) return;
+
+            const trigger = document.createElement('div'); trigger.className = 'custom-select-trigger';
+            const label = document.createElement('span'); label.className = 'custom-select-label';
+            const firstOpt = select.options[select.selectedIndex];
+            label.textContent = firstOpt ? firstOpt.text : 'Sélectionner';
+
+            const arrow = document.createElement('span'); arrow.className = 'custom-select-arrow';
+            arrow.innerHTML = '<i class="fa-solid fa-chevron-down"></i>';
+
+            trigger.appendChild(label); trigger.appendChild(arrow);
+            const dropdown = document.createElement('div'); dropdown.className = 'custom-select-dropdown';
+
+            Array.from(select.options).forEach(opt => {
+                const item = document.createElement('div');
+                item.className = 'custom-select-option';
+                if (!opt.value) item.classList.add('placeholder-opt');
+                if (opt.selected) item.classList.add('selected');
+                item.textContent = opt.text;
+                item.addEventListener('click', () => {
+                    select.value = opt.value;
+                    label.textContent = opt.text;
+                    if (opt.value) trigger.classList.add('has-value'); else trigger.classList.remove('has-value');
+                    wrapper.classList.remove('open');
+                    const evt = new Event('change', { bubbles: true });
+                    select.dispatchEvent(evt);
+                });
+                dropdown.appendChild(item);
+            });
+
+            trigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                document.querySelectorAll('.custom-select-wrapper.open').forEach(w => { if (w !== wrapper) w.classList.remove('open'); });
+                wrapper.classList.toggle('open');
+            });
+
+            wrapper.appendChild(trigger); wrapper.appendChild(dropdown);
+        }
+
+        document.addEventListener('click', () => {
+            document.querySelectorAll('.custom-select-wrapper.open').forEach(w => w.classList.remove('open'));
+        });
+
+        document.querySelectorAll('.custom-select-wrapper').forEach(buildCustomDropdown);
+    </script>
+</body>
+</html>

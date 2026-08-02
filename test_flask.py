@@ -1,8 +1,15 @@
 import sys, os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-from app import app
+from app import app, format_presence_datetime
 import json
+
+
+def test_format_presence_datetime_removes_fractional_seconds():
+    result = format_presence_datetime('2024-01-02T03:04:05.678901+00:00')
+    assert result['formatted_time'] == '03:04:05'
+    assert result['formatted_date'] == '02/01/2024'
+
 
 def test_api():
     with app.test_client() as client:

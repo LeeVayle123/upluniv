@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Enseignant - UPL</title>
+    <!-- Google Fonts & FontAwesome -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --primary: #000080;
+            --primary-dark: #000040;
+            --secondary: #ff0000;
+
+            --sidebar-bg: #020617;
+            --main-bg: #f8fafc;
+            --card-bg: #ffffff;
+
+            --blue-banner: var(--primary);
+            --blue-primary: var(--primary);
+            --text-dark: #1e293b;
+            --text-muted: #64748b;
+
+            --border-color: #e2e8f0;
+            --radius-card: 16px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html, body {
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            font-family: 'Outfit', sans-serif;
+            background: var(--main-bg);
+            color: var(--text-dark);
+        }
+
+        body { display: flex; }
+
+        /* --- SIDEBAR GAUCHE SOMBRE (MT-M'ZEE MARKET / UPL STYLE) --- */
+        .sidebar {
+            width: 240px;
+            background: var(--sidebar-bg);
+            padding: 24px 18px;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            flex-shrink: 0;
+            color: white;
+        }
+
+        .sidebar-brand {
+            margin-bottom: 26px;
+            padding-left: 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sidebar-logo {
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            object-fit: contain;
+            border: 2px solid rgba(255,255,255,0.35);
+            background: rgba(255,255,255,0.08);
+        }
+
+        .brand-subtitle {
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: rgba(255,255,255,0.8);
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+        }
+        .brand-title {
+            font-size: 1.15rem;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            color: white;
+            line-height: 1.2;
+            text-transform: uppercase;
+        }
+
+        .nav-menu {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex: 1;
+        }
+
+        .nav-item a {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 12px 16px;
+            color: #94a3b8;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.9rem;
+            border-radius: 24px;
+            transition: all 0.25s ease;
+        }
+
+        .nav-item.active a {
+            color: white;
+            background: var(--blue-primary);
+            font-weight: 700;
+            box-shadow: 0 4px 14px rgba(0, 0, 128, 0.45);
+        }
+
+        .nav-item a:hover:not(.active a) {
+            color: white;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .nav-item i { font-size: 1rem; width: 20px; text-align: center; }
+
+        .btn-logout {
+            background: var(--blue-primary);
+            color: white;
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 20px;
+            border-radius: 24px;
+            margin-top: auto;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 14px rgba(0, 0, 128, 0.3);
+        }
+        .btn-logout:hover { opacity: 0.9; }
+
+        /* --- ZONE DE CONTENU PRINCIPALE --- */
+        .main-container {
+            flex: 1;
+            padding: 18px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            height: 100vh;
+            overflow-y: auto;
+        }
+
+        /* --- BANNIÈRE DE RECHERCHE BLEUE HAUTE --- */
+        .top-banner {
+            background: linear-gradient(160deg, var(--primary) 0%, var(--primary-dark) 100%);
+            border-radius: 16px;
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 6px 20px rgba(0, 0, 128, 0.25);
+        }
+
+        .search-box {
+            position: relative;
+            width: 280px;
+        }
+        .search-box i {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 0.9rem;
+        }
+        .search-box input {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            padding: 8px 14px 8px 38px;
+            border-radius: 20px;
+            color: white;
+            font-family: inherit;
+            font-size: 0.85rem;
+            outline: none;
+        }
+        .search-box input::placeholder { color: rgba(255, 255, 255, 0.7); }
+
+        .top-banner-actions {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            color: white;
+        }
+        .home-icon-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.15);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            text-decoration: none;
+        }
+
+        /* --- GRILLE DE CONTENU PRINCIPALE (GAUCHE MULTI-LIGNES + DROITE PANNEAUX) --- */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 380px; /* Colonne droite plus large = graphique de gauche moins large */
+            gap: 18px;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .left-column {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            min-height: 0;
+        }
+
+        /* 3 CARTES STATISTIQUES EN HAUT (BLANCHES + BLEUE FONCÉE) */
+        .kpi-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 14px;
+        }
+
+        .kpi-card {
+            background: var(--card-bg);
+            border-radius: var(--radius-card);
+            padding: 14px 16px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.03);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border: 1px solid rgba(0, 0, 0, 0.03);
+        }
+
+        .kpi-card.blue-card {
+            background: var(--blue-primary);
+            color: white;
+            box-shadow: 0 6px 18px rgba(29, 60, 246, 0.3);
+        }
+
+        .kpi-icon-wrapper {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: #f1f5f9;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            color: var(--blue-primary);
+            flex-shrink: 0;
+        }
+        .blue-card .kpi-icon-wrapper {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+
+        .kpi-details { display: flex; flex-direction: column; gap: 2px; }
+        .kpi-title { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px; }
+        .blue-card .kpi-title { color: rgba(255, 255, 255, 0.8); }
+        .kpi-number { font-size: 1.4rem; font-weight: 800; color: var(--text-dark); line-height: 1.1; }
+        .blue-card .kpi-number { color: white; }
+
+        .kpi-sub { font-size: 0.65rem; font-weight: 600; color: #10b981; display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+        .blue-card .kpi-sub { color: rgba(255, 255, 255, 0.9); }
+
+        /* CARTE GRAPHIQUE AGRANDIE EN HAUTEUR ET MOINS LARGE */
+        .chart-card {
+            background: var(--card-bg);
+            border-radius: var(--radius-card);
+            padding: 18px 22px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.03);
+            border: 1px solid rgba(0, 0, 0, 0.03);
+            height: 310px; /* Hauteur légèrement agrandie */
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chart-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .chart-card-title { font-size: 0.95rem; font-weight: 800; color: var(--text-dark); }
+        .chart-legend { display: flex; gap: 14px; font-size: 0.72rem; font-weight: 600; color: var(--text-muted); }
+        .legend-item { display: flex; align-items: center; gap: 6px; }
+        .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+        .chart-container {
+            flex: 1;
+            min-height: 0;
+            position: relative;
+            width: 100%;
+        }
+
+        .chart-container canvas {
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        /* --- COLONNE DE DROITE (RÉPARTITION + STANDS / SÉANCES) --- */
+        .right-column {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .right-card {
+            background: var(--card-bg);
+            border-radius: var(--radius-card);
+            padding: 18px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.03);
+            border: 1px solid rgba(0, 0, 0, 0.03);
+        }
+
+        /* DIAGRAMME DONUT RUPTURE */
+        .donut-card { display: flex; flex-direction: column; }
+        .donut-box { position: relative; height: 160px; width: 100%; display: flex; align-items: center; justify-content: center; margin: 10px 0; }
+        .donut-box canvas {
+            width: 100% !important;
+            height: 100% !important;
+        }
+        .donut-center-text {
+            position: absolute;
+            text-align: center;
+            pointer-events: none;
+        }
+        .donut-center-label { font-size: 0.72rem; color: var(--text-muted); font-weight: 600; }
+        .donut-center-value { font-size: 1.4rem; font-weight: 800; color: var(--text-dark); }
+
+        .donut-legend { display: flex; justify-content: center; gap: 12px; font-size: 0.72rem; font-weight: 600; color: var(--text-muted); margin-top: 6px; }
+
+        /* LISTE DE PROGRESSION BARS (STANDS LES PLUS ACTIFS) */
+        .progress-list { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+        .progress-item { display: flex; flex-direction: column; gap: 4px; }
+        .progress-info { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 700; color: var(--text-dark); }
+        .progress-info span:first-child {
+            max-width: 62%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .progress-bar-bg { width: 100%; height: 6px; background: #e2e8f0; border-radius: 10px; overflow: hidden; }
+        .progress-bar-fill { height: 100%; background: var(--blue-primary); border-radius: 10px; }
+
+        /* MODAL STYLES AVEC SYSTEME ROULEAU 100% IDENTIQUE À REGISTER.HTML */
+        .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); backdrop-filter: blur(4px); z-index: 1000; align-items: center; justify-content: center; padding: 16px; }
+        .modal.active { display: flex; }
+        .modal-content { background: white; border-radius: var(--radius-card); width: 100%; max-width: 500px; max-height: 90vh; overflow-y: visible; padding: 24px; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .form-group-full { grid-column: span 2; }
+        .form-control { width: 100%; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-family: inherit; font-size: 0.85rem; }
+
+        /* CUSTOM DROPDOWN */
+        .custom-select-wrapper { position: relative; width: 100%; }
+        .custom-select-wrapper select { display: none; }
+        .custom-select-trigger {
+            width: 100%; padding: 9px 14px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 0.85rem; font-family: inherit;
+            display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: all 0.25s ease; color: var(--text-muted); font-weight: 500; user-select: none;
+        }
+        .custom-select-trigger.has-value { color: var(--text-dark); font-weight: 700; }
+        .custom-select-trigger:hover, .custom-select-wrapper.open .custom-select-trigger { border-color: var(--blue-primary); }
+        .custom-select-arrow { font-size: 0.75rem; color: var(--blue-primary); transition: transform 0.3s ease; margin-left: 8px; flex-shrink: 0; }
+        .custom-select-wrapper.open .custom-select-arrow { transform: rotate(180deg); }
+
+        .custom-select-dropdown {
+            position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: #ffffff;
+            border-radius: 12px; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15); border: 1px solid rgba(0, 0, 0, 0.08); z-index: 2000;
+            overflow-y: auto; transform-origin: top; transform: scaleY(0); opacity: 0; visibility: hidden;
+            transition: transform 0.2s ease, opacity 0.2s ease, visibility 0.2s; max-height: 160px;
+        }
+        .custom-select-wrapper.open .custom-select-dropdown { transform: scaleY(1); opacity: 1; visibility: visible; }
+        .custom-select-option { padding: 9px 14px; cursor: pointer; font-size: 0.82rem; border-bottom: 1px solid #f8fafc; color: var(--text-dark); }
+        .custom-select-option:hover { background: #f1f5f9; color: var(--blue-primary); }
+        .custom-select-option.selected { background: #e8eeff; color: var(--blue-primary); font-weight: 700; }
+        .custom-select-option.placeholder-opt { color: #94a3b8; font-style: italic; }
+
+        .flash-messages {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+
+        .flash-message {
+            padding: 12px 16px;
+            border-radius: 14px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+
+        .flash-message.flash-success { background: #dcfce7; color: #15803d; }
+        .flash-message.flash-error { background: #fee2e2; color: #991b1b; }
+        .flash-message.hide { opacity: 0; transform: translateY(-6px); }
+    </style>
+</head>
+<body>
+
+    <!-- SIDEBAR GAUCHE SOMBRE EXACTE AU NOUVEAU MODÈLE -->
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <img src="{{ url_for('static', filename='logo_upl.png') }}" class="sidebar-logo" alt="Logo UPL">
+            <h1 class="brand-title">UPL</h1>
+            <div class="brand-subtitle">Espace Enseignant</div>
+        </div>
+
+        <ul class="nav-menu">
+            <li class="nav-item active">
+                <a href="{{ url_for('teachers.teacher_dashboard') }}"><i class="fa-solid fa-border-all"></i> <span>Dashboard</span></a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('teachers.teacher_planning') }}"><i class="fa-solid fa-graduation-cap"></i> <span>Cours</span></a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('teachers.teacher_students_attendance') }}"><i class="fa-solid fa-clipboard-user"></i> <span>Présences</span></a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('teachers.teacher_evaluations') }}"><i class="fa-solid fa-file-signature"></i> <span>Évaluations</span></a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('teachers.teacher_reports') }}"><i class="fa-solid fa-chart-line"></i> <span>Rapports</span></a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('teachers.add_course') }}"><i class="fa-solid fa-plus-circle"></i> <span>Ajouter un cours</span></a>
+            </li>
+        </ul>
+
+        <a href="{{ url_for('teachers.teacher_logout') }}" class="btn-logout">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i> <span>LOGOUT</span>
+        </a>
+    </aside>
+
+    <!-- ZONE DE CONTENU PRINCIPALE CONFORME AU NOUVEAU MODÈLE -->
+    <main class="main-container">
+
+        <!-- BANNIÈRE SUPERIEURE BLEUE DE RECHERCHE -->
+        <div class="top-banner">
+            <div class="search-box">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" placeholder="Search">
+            </div>
+            <div class="top-banner-actions">
+                <span style="font-size: 0.85rem; font-weight: 600;">Bienvenue, {{ teacher_name }}</span>
+                <a href="#" class="home-icon-btn"><i class="fa-solid fa-house"></i></a>
+            </div>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div id="flash-messages" class="flash-messages">
+                    {% for category, message in messages %}
+                        <div class="flash-message flash-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <!-- GRILLE COMPOSÉE DE L'ÉCRAN -->
+        <div class="dashboard-grid">
+
+            <!-- COLONNE GAUCHE (KPI + GRANDE COURBE) -->
+            <div class="left-column">
+                
+                <!-- 3 CARTES STATISTIQUES COMPACTES HAUT -->
+                <div class="kpi-row">
+                    <div class="kpi-card">
+                        <div class="kpi-icon-wrapper">
+                            <i class="fa-solid fa-book-open"></i>
+                        </div>
+                        <div class="kpi-details">
+                            <span class="kpi-title">TOTAL COURS</span>
+                            <span class="kpi-number">{{ total_courses_count if total_courses_count else 0 }}</span>
+                            <span class="kpi-sub"><i class="fa-solid fa-graduation-cap"></i> Suivi de vos cours</span>
+                        </div>
+                    </div>
+
+                    <div class="kpi-card">
+                        <div class="kpi-icon-wrapper">
+                            <i class="fa-solid fa-hourglass-start"></i>
+                        </div>
+                        <div class="kpi-details">
+                            <span class="kpi-title">SÉANCES EN COURS</span>
+                            <span class="kpi-number">{{ active_sessions_total if active_sessions_total is not none else 0 }}</span>
+                            <span class="kpi-sub"><i class="fa-solid fa-bolt"></i> Sessions actives</span>
+                        </div>
+                    </div>
+
+                    <div class="kpi-card blue-card">
+                        <div class="kpi-icon-wrapper">
+                            <i class="fa-solid fa-circle-check"></i>
+                        </div>
+                        <div class="kpi-details">
+                            <span class="kpi-title">SÉANCES TERMINÉES</span>
+                            <span class="kpi-number">{{ completed_sessions_total if completed_sessions_total is not none else 0 }}</span>
+                            <span class="kpi-sub"><i class="fa-solid fa-arrow-trend-up"></i> Cours finalisés</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- GRAND GRAPHIQUE PROGRESSION DES COURS -->
+                <div class="chart-card">
+                    <div class="chart-card-header">
+                        <h2 class="chart-card-title">Progression des cours</h2>
+                        <div class="chart-legend">
+                            <div class="legend-item"><span class="legend-dot" style="background: #000080;"></span> En cours</div>
+                            <div class="legend-item"><span class="legend-dot" style="background: #000040;"></span> Terminé</div>
+                            <div class="legend-item"><span class="legend-dot" style="background: #cbd5e1;"></span> Nouveaux</div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="evolutionChart"></canvas>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- COLONNE DROITE (DONUT RÉPARTITION + STANDS ACTIFS) -->
+            <div class="right-column">
+                
+                <!-- CARTE 1: RÉPARTITION DES PRODUITS (DONUT CHART) -->
+                <div class="right-card donut-card">
+                    <h2 class="chart-card-title" style="font-size: 0.95rem;">Répartition des cours</h2>
+                    
+                    <div class="donut-box">
+                        <canvas id="productsDonutChart"></canvas>
+                        <div class="donut-center-text">
+                            <div class="donut-center-label">Total</div>
+                            <div class="donut-center-value">{{ total_courses_count if total_courses_count else 0 }}</div>
+                        </div>
+                    </div>
+
+                    <div class="donut-legend">
+                        {% for i in range(donut_faculty_labels|length) %}
+                            <span style="color: {{ donut_faculty_colors[i] }};">
+                                ● {{ donut_faculty_labels[i] if donut_faculty_labels[i] else '—' }}
+                            </span>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- CARTE 2: STANDS LES PLUS ACTIFS (PROGRESS BARS) -->
+                <div class="right-card" style="flex: 1;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <h2 class="chart-card-title" style="font-size: 0.95rem;">Cours les plus avancés</h2>
+                        <button onclick="openCourseModal()" style="background: var(--blue-primary); color: white; border: none; padding: 4px 10px; border-radius: 6px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">
+                            + Ajouter un cours
+                        </button>
+                    </div>
+
+                    <div class="progress-list">
+                        {% for item in top_course_progress %}
+                            <div class="progress-item">
+                                <div class="progress-info">
+                                    <span title="{{ item.course_name }}">{{ item.course_name }}</span>
+                                    <span>{{ item.percent }}%</span>
+                                </div>
+                                <div class="progress-bar-bg">
+                                    <div class="progress-bar-fill" style="width: {{ item.percent }}%;"></div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- MODAL D'AJOUT AVEC ROULEAU IDENTIQUE À REGISTER.HTML -->
+    <div class="modal" id="courseModal">
+        <div class="modal-content">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                <h3 style="color: var(--blue-primary); font-weight:800; font-size:1.1rem;"><i class="fa-solid fa-graduation-cap"></i> Ajouter un cours</h3>
+                <button onclick="closeCourseModal()" style="background:none; border:none; font-size:1.4rem; cursor:pointer;">&times;</button>
+            </div>
+            
+            <form action="{{ url_for('teachers.add_course') }}" method="POST">
+                <div class="form-grid">
+                    <div class="form-group-full">
+                        <label style="font-size:0.8rem; font-weight:700; margin-bottom:4px; display:block;">Intitulé du Cours / Éléments *</label>
+                        <input type="text" name="course_name" class="form-control" placeholder="Ex: Algorithmique" required>
+                    </div>
+
+                    <div class="form-group-full">
+                        <label style="font-size:0.8rem; font-weight:700; margin-bottom:4px; display:block;">Nombre total de séances *</label>
+                        <input type="number" name="total_sessions" class="form-control" min="1" max="50" value="10" required>
+                    </div>
+
+                    <div class="form-group-full">
+                        <label style="font-size:0.8rem; font-weight:700; margin-bottom:4px; display:block;">Faculté *</label>
+                        <select id="faculte" name="faculte" class="form-control" required>
+                            <option value="">--- Sélectionner la Faculté ---</option>
+                            <option value="Faculté de sciences informatiques">Faculté de sciences informatiques</option>
+                            <option value="Faculté de polytechnique">Faculté de polytechnique</option>
+                            <option value="Faculté des sciences economiques">Faculté des sciences economiques</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group-full">
+                        <label style="font-size:0.8rem; font-weight:700; margin-bottom:4px; display:block;">Promotion *</label>
+                        <select name="promotion" class="form-control" required>
+                            <option value="">--- Sélectionner ---</option>
+                            <option value="Bac1">Bac1</option>
+                            <option value="Bac2">Bac2</option>
+                            <option value="Bac3">Bac3</option>
+                            <option value="Bac4">Bac4</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div style="margin-top: 16px; display: flex; justify-content: flex-end; gap: 10px;">
+                    <button type="button" onclick="closeCourseModal()" class="form-control" style="width: auto; cursor:pointer;">Annuler</button>
+                    <button type="submit" style="background: var(--blue-primary); color: white; border: none; padding: 8px 16px; border-radius: 8px; font-weight: 700; cursor: pointer;">Enregistrer le cours</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function openCourseModal() { document.getElementById('courseModal').classList.add('active'); }
+        function closeCourseModal() { document.getElementById('courseModal').classList.remove('active'); }
+
+        // --- GRAPHIQUE 1: PROGRESSION DES COURS ---
+        const ctxEvol = document.getElementById('evolutionChart').getContext('2d');
+
+        const primary = '#000080';
+        const primaryDark = '#000040';
+        const secondary = '#ff0000';
+
+        // Gradient Bleu (sessions en cours)
+        const gradBlue = ctxEvol.createLinearGradient(0, 0, 0, 180);
+        gradBlue.addColorStop(0, 'rgba(0, 0, 128, 0.25)');
+        gradBlue.addColorStop(1, 'rgba(0, 0, 128, 0.0)');
+
+        // Gradient Noir (sessions terminées)
+        const gradDark = ctxEvol.createLinearGradient(0, 0, 0, 180);
+        gradDark.addColorStop(0, 'rgba(0, 0, 64, 0.15)');
+        gradDark.addColorStop(1, 'rgba(0, 0, 64, 0.0)');
+
+        new Chart(ctxEvol, {
+            type: 'line',
+            data: {
+                labels: {{ chart_labels | tojson }},
+                datasets: [
+                    {
+                        label: 'En cours',
+                        data: {{ chart_active_sessions | tojson }},
+                        borderColor: primary,
+                        borderWidth: 2.5,
+                        fill: true,
+                        backgroundColor: gradBlue,
+                        tension: 0.45,
+                        pointRadius: 0
+                    },
+                    {
+                        label: 'Terminé',
+                        data: {{ chart_completed_sessions | tojson }},
+                        borderColor: primaryDark,
+                        borderWidth: 2,
+                        fill: true,
+                        backgroundColor: gradDark,
+                        tension: 0.45,
+                        pointRadius: 0
+                    },
+                    {
+                        label: 'Nouveaux',
+                        data: {{ chart_new_courses | tojson }},
+                        borderColor: '#cbd5e1',
+                        borderWidth: 1.5,
+                        fill: false,
+                        tension: 0.4,
+                        pointRadius: 0
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: '#f1f5f9' },
+                        ticks: { font: { family: 'Outfit', size: 9 }, color: '#94a3b8' }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { font: { family: 'Outfit', size: 9 }, color: '#94a3b8' }
+                    }
+                }
+            }
+        });
+
+        // --- GRAPHIQUE 2: RÉPARTITION DES COURS (DONUT CHART) ---
+        const ctxDonut = document.getElementById('productsDonutChart').getContext('2d');
+        new Chart(ctxDonut, {
+            type: 'doughnut',
+            data: {
+                labels: {{ donut_faculty_labels | tojson }},
+                datasets: [{
+                    data: {{ donut_faculty_values | tojson }},
+                    backgroundColor: {{ donut_faculty_colors | tojson }},
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '78%',
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        function dismissFlashMessages() {
+            const container = document.getElementById('flash-messages');
+            if (!container) return;
+            setTimeout(() => {
+                container.querySelectorAll('.flash-message').forEach(msg => msg.classList.add('hide'));
+            }, 3200);
+            setTimeout(() => { if (container) container.remove(); }, 3800);
+        }
+
+        dismissFlashMessages();
+    </script>
+</body>
+</html>

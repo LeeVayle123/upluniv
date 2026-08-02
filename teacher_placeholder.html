@@ -1,0 +1,450 @@
+﻿<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }} - Espace Enseignant</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #000080;
+            --primary-dark: #000040;
+            --bg-light: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --radius-lg: 18px;
+            --radius-md: 12px;
+            --shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg-light);
+            color: var(--text-main);
+            margin: 0;
+            min-height: 100vh;
+        }
+
+        .dashboard-shell {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 240px;
+            background: linear-gradient(180deg, #020617 0%, #0f172a 100%);
+            color: white;
+            padding: 24px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .sidebar-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding-left: 6px;
+        }
+
+        .sidebar-brand img {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            object-fit: contain;
+            background: rgba(255,255,255,0.14);
+            padding: 4px;
+        }
+
+        .sidebar-brand span {
+            font-weight: 800;
+            font-size: 0.95rem;
+        }
+
+        .nav-menu {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .nav-item a {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 11px 14px;
+            color: #cbd5e1;
+            text-decoration: none;
+            border-radius: 12px;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+
+        .nav-item.active a,
+        .nav-item a:hover {
+            background: rgba(255,255,255,0.12);
+            color: white;
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white;
+            padding: 18px 22px;
+            border-radius: 18px;
+            box-shadow: var(--shadow);
+        }
+
+        .topbar-title {
+            font-weight: 800;
+            font-size: 1.1rem;
+        }
+
+        .topbar-subtitle {
+            font-size: 0.85rem;
+            opacity: 0.9;
+            margin-top: 3px;
+        }
+
+        .topbar a {
+            color: white;
+            text-decoration: none;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .content-card {
+            background: var(--card-bg);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow);
+        }
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .page-title {
+            font-size: 1.4rem;
+            font-weight: 800;
+            margin: 0 0 6px;
+        }
+
+        .page-description {
+            color: var(--text-muted);
+            margin: 0;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+            text-decoration: none;
+            padding: 10px 16px;
+            border-radius: 999px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .course-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #ffffff;
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+        }
+
+        .course-table th,
+        .course-table td {
+            border: 1px solid #e2e8f0;
+            padding: 14px 16px;
+            text-align: left;
+            vertical-align: middle;
+            font-size: 0.94rem;
+        }
+
+        .course-table th {
+            background: #f1f5f9;
+            color: #0f172a;
+            font-weight: 700;
+        }
+
+        .course-table tr:nth-child(even) {
+            background: #fbfcfe;
+        }
+
+        .course-table tr:hover {
+            background: #eef2ff;
+        }
+
+        .course-name-cell {
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .course-actions {
+            display: flex;
+            gap: 8px;
+            justify-content: flex-start;
+            flex-wrap: wrap;
+        }
+
+        .btn-edit,
+        .btn-delete {
+            width: 38px;
+            height: 38px;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            font-size: 0.95rem;
+        }
+
+        .course-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            color: var(--text-muted);
+        }
+
+        .course-meta span {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .flash-messages {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+
+        .flash-message {
+            padding: 12px 16px;
+            border-radius: 14px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+
+        .flash-message.flash-success { background: #dcfce7; color: #15803d; }
+        .flash-message.flash-error { background: #fee2e2; color: #991b1b; }
+        .flash-message.hide { opacity: 0; transform: translateY(-6px); }
+
+        .course-actions button,
+        .course-actions a {
+            border: none;
+            border-radius: 12px;
+            width: 42px;
+            min-width: 42px;
+            height: 42px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .btn-edit {
+            background: #dbeafe;
+            color: #1d4ed8;
+        }
+
+        .btn-delete {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+
+        .btn-edit:hover,
+        .btn-delete:hover {
+            transform: translateY(-1px);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 28px 18px;
+            border: 1px dashed #cbd5e1;
+            border-radius: 16px;
+            color: var(--text-muted);
+            background: #f8fafc;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #ecfdf3;
+            color: #047857;
+            font-size: 0.8rem;
+            font-weight: 700;
+            padding: 6px 10px;
+            border-radius: 999px;
+            width: fit-content;
+        }
+
+        @media (max-width: 920px) {
+            .dashboard-shell { flex-direction: column; }
+            .sidebar { width: 100%; }
+            .main-content { padding: 16px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-shell">
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <img src="{{ url_for('static', filename='logo_upl.png') }}" alt="Logo UPL">
+                <span>UPL Enseignant</span>
+            </div>
+            <ul class="nav-menu">
+                <li class="nav-item {% if request.endpoint == 'teachers.teacher_dashboard' %}active{% endif %}">
+                    <a href="{{ url_for('teachers.teacher_dashboard') }}"><i class="fa-solid fa-border-all"></i><span>Dashboard</span></a>
+                </li>
+                <li class="nav-item {% if request.endpoint == 'teachers.teacher_planning' %}active{% endif %}">
+                    <a href="{{ url_for('teachers.teacher_planning') }}"><i class="fa-solid fa-graduation-cap"></i><span>Cours</span></a>
+                </li>
+                <li class="nav-item {% if request.endpoint == 'teachers.add_course' %}active{% endif %}">
+                    <a href="{{ url_for('teachers.add_course') }}"><i class="fa-solid fa-plus-circle"></i><span>Ajouter un cours</span></a>
+                </li>
+                <li class="nav-item {% if request.endpoint == 'teachers.teacher_students_attendance' %}active{% endif %}">
+                    <a href="{{ url_for('teachers.teacher_students_attendance') }}"><i class="fa-solid fa-user-check"></i><span>Présences</span></a>
+                </li>
+                <li class="nav-item {% if request.endpoint == 'teachers.teacher_evaluations' %}active{% endif %}">
+                    <a href="{{ url_for('teachers.teacher_evaluations') }}"><i class="fa-solid fa-file-signature"></i><span>Évaluations</span></a>
+                </li>
+                <li class="nav-item {% if request.endpoint == 'teachers.teacher_reports' %}active{% endif %}">
+                    <a href="{{ url_for('teachers.teacher_reports') }}"><i class="fa-solid fa-chart-pie"></i><span>Rapports</span></a>
+                </li>
+            </ul>
+        </aside>
+
+        <main class="main-content">
+            <header class="topbar">
+                <div>
+                    <div class="topbar-title">{{ title }}</div>
+                    <div class="topbar-subtitle">Panneau professionnel de gestion académique</div>
+                </div>
+                <a href="{{ url_for('teachers.teacher_dashboard') }}"><i class="fa-solid fa-house"></i> Retour au dashboard</a>
+            </header>
+
+            <section class="content-card">
+                <div class="page-header">
+                    <div>
+                        <h1 class="page-title">{{ title }}</h1>
+                        <p class="page-description">Consultez, modifiez et gérez vos cours depuis une interface cohérente avec le dashboard.</p>
+                    </div>
+                    <a href="{{ url_for('teachers.add_course') }}" class="btn-primary"><i class="fa-solid fa-plus"></i> Ajouter un cours</a>
+                </div>
+
+                {% if courses is defined and courses %}
+                    <table class="course-table">
+                        <thead>
+                            <tr>
+                                <th>Statut</th>
+                                <th>Intitulé du cours</th>
+                                <th>Promotion</th>
+                                <th>Parcours / Filière</th>
+                                <th>Séances</th>
+                                <th>Amphi</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for c in courses %}
+                                <tr id="course-card-{{ c.id }}">
+                                    <td><span class="status-pill"><i class="fa-solid fa-circle-check"></i> Actif</span></td>
+                                    <td class="course-name-cell">{{ c.course_name }}</td>
+                                    <td>{{ c.promotion or '—' }}</td>
+                                    <td>{{ c.parcours or c.filiere or c.faculte or '—' }}</td>
+                                    <td>{{ c.total_sessions or 0 }}</td>
+                                    <td>{{ c.auditorium_code or '—' }}</td>
+                                    <td class="course-actions">
+                                        <a href="{{ url_for('teachers.edit_course', course_id=c.id) }}" class="btn-edit" title="Modifier ce cours"><i class="fa-solid fa-pen"></i></a>
+                                        <form action="{{ url_for('teachers.delete_course', course_id=c.id) }}" method="POST" style="display:inline;" onsubmit="return handleDeleteCourse(event, '{{ c.id }}', '{{ c.course_name }}');">
+                                            <button class="btn-delete" type="submit" title="Supprimer ce cours"><i class="fa-solid fa-trash"></i></button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% else %}
+                    <div class="empty-state">
+                        <i class="fa-solid fa-book-open" style="font-size: 1.4rem; margin-bottom: 8px; display: block;"></i>
+                        <p>Aucun cours disponible pour l’instant.</p>
+                        <p style="margin-top: 8px;">Ajoutez votre premier cours pour commencer à organiser votre planning.</p>
+                    </div>
+                {% endif %}
+            </section>
+        </main>
+    </div>
+
+    <script>
+        async function handleDeleteCourse(event, courseId, courseName) {
+            event.preventDefault();
+            if (!confirm(`Voulez-vous vraiment supprimer le cours ${courseName} ?`)) {
+                return false;
+            }
+
+            try {
+                const response = await fetch(`/teacher/course/${courseId}/delete`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded'
+                    }
+                });
+
+                if (!response.ok) {
+                    alert('Erreur lors de la suppression du cours.');
+                    return false;
+                }
+
+                const card = document.getElementById(`course-card-${courseId}`);
+                if (card) {
+                    card.remove();
+                }
+
+                const grid = document.querySelector('.course-grid');
+                if (grid && grid.children.length === 0) {
+                    location.reload();
+                }
+
+                return false;
+            } catch (err) {
+                console.error(err);
+                alert('Erreur réseau lors de la suppression.');
+                return false;
+            }
+        }
+
+    </script>
+</body>
+</html>
