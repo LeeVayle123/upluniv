@@ -228,7 +228,6 @@
                 <span>Promotion : {{ course.promotion or '—' }}</span>
                 <span>Parcours / Filière : {{ course.parcours or course.filiere or course.faculte or '—' }}</span>
                 <span>Nombre de séances : {{ course.total_sessions or 0 }}</span>
-                <span>Amphi : {{ course.auditorium_code or '—' }}</span>
             </div>
 
             <form action="{{ url_for('teachers.edit_course', course_id=course.id) }}" method="POST" class="grille-formulaire">
@@ -283,11 +282,6 @@
                     <div class="custom-select-wrapper">
                         <select id="promotion" name="promotion" required></select>
                     </div>
-                </div>
-
-                <div class="groupe-formulaire complet">
-                    <label class="etiquette-formulaire" for="auditorium_code">Code Amphi</label>
-                    <input type="text" id="auditorium_code" name="auditorium_code" class="champ-formulaire" value="{{ course.auditorium_code or '' }}" placeholder="Ex: A101">
                 </div>
 
                 <button type="submit" class="bouton-validation">Enregistrer les modifications</button>

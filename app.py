@@ -126,6 +126,9 @@ app.secret_key = 'admin_secret_key_2024'
 ACCURACY_MAX = 150.0     # Précision GPS maximale acceptée (mètres)
 TIME_MAX_SECONDS = 300   # Fenêtre de temps maximale (secondes pour que le formulaire puisse réouvrir à nouveau)
 DEFAULT_TOLERANCE = 10.0 # Tolérance par défaut (mètres)
+UNIV_CENTER_LAT = -11.652075
+UNIV_CENTER_LON = 27.4862517
+UNIV_MAX_RADIUS_M = 500.0
 
 # --- CONFIGURATION DE L'URL PUBLIQUE (NGROK) ---
 # j'utilise Ngrok, pour modifiez cette variable avec le  lien https://...
@@ -697,8 +700,8 @@ def short_presence_redirect():
 @app.route('/check_attendance', methods=['POST'])
 def check_attendance():
     """
-    SYSTÈME DE VALIDATION DE PRÉSENCE EN AUDITOIRE.
-    Vérifie la position GPS par rapport à la zone de l'auditoire choisi.
+    SYSTÈME DE VALIDATION DE PRÉSENCE.
+    Vérifie la position GPS par rapport à la zone du campus UPL.
     """
     # 1. Récupération des données du formulaire
     matricule = request.form.get('matricule', '').strip()
@@ -706,7 +709,6 @@ def check_attendance():
         return jsonify({"status": "error", "message": "Le matricule doit faire exactement 10 caractères."}), 400
     type_presence = request.form.get('type_presence', 'Entrée')
     device_signature = request.form.get('device_signature', 'Unknown-Device')
-    auditorium_code = request.form.get('auditorium_code')
     
     # Données GPS et métatonnées
     try:
@@ -722,35 +724,13 @@ def check_attendance():
     now_lubumbashi = datetime.now(timezone(timedelta(hours=2))).replace(tzinfo=None)
     today_date = now_lubumbashi.strftime('%Y-%m-%d')
 
-    if not auditorium_code:
-        return jsonify({"status": "error", "message": "Veuillez choisir un auditoire"}), 400
-
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
-        
-        # 2. Récupération des infos de l'auditoire
-        if supabase:
-            res_aud = supabase.table("auditoriums").select("*").eq("code", auditorium_code).execute()
-            if res_aud.data:
-                aud = res_aud.data[0]
-            else:
-                return jsonify({"status": "error", "message": "Auditoire invalide"}), 404
-        else:
-            query_aud = "SELECT * FROM auditoriums WHERE code = %s"
-            execute_sql(cursor, query_aud, (auditorium_code,))
-            aud_res = cursor.fetchone()
-            if not aud_res:
-                return jsonify({"status": "error", "message": "Auditoire invalide"}), 404
-            aud = dict(aud_res) if not isinstance(aud_res, tuple) else {
-                'code': aud_res[0], 'nom': aud_res[1], 'latitude': aud_res[2], 
-                'longitude': aud_res[3], 'radius_m': aud_res[4], 'floor': aud_res[5], 
-                'tolerance_m': aud_res[6], 'version': aud_res[7]
-            }
 
-        # 3. Calcul de la distance et validation GPS
-        distance = calculate_distance(lat, lon, aud['latitude'], aud['longitude'])
-        max_allowed_distance = aud['radius_m'] + aud['tolerance_m']
+        # 2. Calcul de la distance par rapport au campus UPL et validation GPS
+        distance = calculate_distance(lat, lon, UNIV_CENTER_LAT, UNIV_CENTER_LON)
+        max_allowed_distance = UNIV_MAX_RADIUS_M
         
         if lat is None or lon is None:
             reason = "GPS manquant"
@@ -829,33 +809,12 @@ def check_attendance():
                     if last_type != 'Entrée':
                         reason = "Pas d'entrée correspondante"
                         result = "Rejeté"
-                    else:
-                        # 4.3 Si c'est une sortie, vérifier qu'elle se fait dans le même auditoire que l'entrée
-                        if supabase:
-                            res_aud = supabase.table("attendance_attempts").select("auditorium_code").eq("student_external_id", matricule).eq("result", "Accepté").gte("timestamp", today_date).order("timestamp", desc=True).limit(1).execute()
-                            if res_aud.data:
-                                last_aud_code = res_aud.data[0]['auditorium_code']
-                            else:
-                                last_aud_code = None
-                        else:
-                            get_last_aud_query = "SELECT auditorium_code FROM attendance_attempts WHERE student_external_id = %s AND date(timestamp) = %s AND result = 'Accepté' ORDER BY timestamp DESC LIMIT 1"
-                            execute_sql(cursor, get_last_aud_query, (matricule, today_date))
-                            last_aud_res = cursor.fetchone()
-                            if last_aud_res:
-                                last_aud_code = last_aud_res[0] if isinstance(last_aud_res, (list, tuple)) else (last_aud_res['auditorium_code'] if 'auditorium_code' in last_aud_res else last_aud_res[0])
-                            else:
-                                last_aud_code = None
-                        
-                        if last_aud_code and last_aud_code != auditorium_code:
-                            # On accepte la requête (pour ne pas alerter l'étudiant) mais on marque en Fraude
-                            reason = f"L'entrée s'est faite dans '{last_aud_code}', pas '{auditorium_code}'"
-                            auditorium_fraud = True
 
         # 5. JOURNALISATION (attendance_attempts)
         # --- MODIFICATION SUPABASE : Journalisation Cloud ---
         attempt_data = {
             "student_external_id": matricule,
-            "auditorium_code": auditorium_code,
+            "auditorium_code": None,
             "latitude": lat,
             "longitude": lon,
             "accuracy_meters": accuracy,
@@ -865,7 +824,7 @@ def check_attendance():
             "distance": distance,
             "result": result,
             "reason": reason if result == "Rejeté" else locals().get('reason', None),
-            "auditorium_version": aud['version'],
+            "auditorium_version": None,
             "timestamp": now_lubumbashi.isoformat()
         }
         
@@ -877,17 +836,14 @@ def check_attendance():
                 (student_external_id, auditorium_code, latitude, longitude, accuracy_meters, timestamp, device_id, ip, device_info, distance, result, reason, auditorium_version)
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """
-            execute_sql(cursor, insert_attempt, (matricule, auditorium_code, lat, lon, accuracy, now_lubumbashi, device_signature, user_ip, device_info, distance, result, attempt_data["reason"], aud['version']))
+            execute_sql(cursor, insert_attempt, (matricule, None, lat, lon, accuracy, now_lubumbashi, device_signature, user_ip, device_info, distance, result, attempt_data["reason"], None))
         
         # 6. Si validé, enregistrement final
         if result == "Accepté":
             # Status personnalisé pour l'admin
-            if locals().get('auditorium_fraud', False):
-                status_geoloc = f"Fraude ({reason})"
-            else:
-                status_geoloc = f"Validé ({auditorium_code})"
-                if distance > max_allowed_distance:
-                    status_geoloc = f"Fraude (Hors Zone : {int(distance)}m)"
+            status_geoloc = "Validé"
+            if distance > max_allowed_distance:
+                status_geoloc = f"Fraude (Hors Zone : {int(distance)}m)"
             
             # --- MODIFICATION SUPABASE : Enregistrement de la présence sur le Cloud ---
             presence_data = {
@@ -922,11 +878,10 @@ def check_attendance():
                 conn.commit()
                 cursor.close()
                 conn.close()
-            # Retour enrichi pour le client: nom de l'auditoire, étiquette de géolocalisation et distance
+            # Retour enrichi pour le client: étiquette de géolocalisation et distance
             return jsonify({
                 "status": "success",
                 "message": "Présence enregistrée avec succès",
-                "auditorium": aud.get('nom'),
                 "status_geoloc": status_geoloc,
                 "distance_m": int(distance) if isinstance(distance, (int, float)) and distance != float('inf') else None
             })
@@ -965,7 +920,6 @@ def check_report():
     """
     data = request.json
     matricule = data.get('matricule')
-    auditorium_code = data.get('auditorium_code')
     lat = data.get('latitude')
     lon = data.get('longitude')
     accuracy = data.get('accuracy_meters', 0)
@@ -979,29 +933,22 @@ def check_report():
     # Log pour débogage (essai)
     print(f"DEBUG: Rapport reçu pour {matricule} ({scheduled_time}) à {now_lub}")
 
-    if not all([matricule, auditorium_code, lat, lon]):
+    if not all([matricule, lat, lon]):
         return jsonify({"status": "error", "message": "Données incomplètes"}), 400
 
     try:
         # --- MODIFICATION SUPABASE : Validation et Persistance Cloud ---
         if supabase:
-            # 1. Infos auditoire via Supabase
-            res_aud = supabase.table("auditoriums").select("*").eq("code", auditorium_code).execute()
-            if not res_aud.data:
-                return jsonify({"status": "error", "message": "Auditoire invalide"}), 404
+            # 1. Calcul distance par rapport au campus UPL
+            distance = calculate_distance(lat, lon, UNIV_CENTER_LAT, UNIV_CENTER_LON)
+            max_allowed = UNIV_MAX_RADIUS_M
             
-            aud = res_aud.data[0]
-
-            # 2. Calcul distance
-            distance = calculate_distance(lat, lon, aud['latitude'], aud['longitude'])
-            max_allowed = aud['radius_m'] + aud['tolerance_m']
-            
-            # 3. Logique de statut
+            # 2. Logique de statut
             result = "confirmé"
             reason = ""
             
             if distance > max_allowed:
-                if scheduled_time == "15S_CHECK" or scheduled_time.startswith("TEST_SUIVI"):
+                if scheduled_time == "15S_CHECK" or (scheduled_time and scheduled_time.startswith("TEST_SUIVI")):
                     result = "fraude"
                     reason = f"Signal fraude : le matricule {matricule} est toujours hors zone"
                 elif scheduled_time == "10:30":
@@ -1020,10 +967,10 @@ def check_report():
                  result = "non vérifié"
                  reason = f"Précision GPS insuffisante ({int(accuracy)}m)"
 
-            # 4. Enregistrement de la vérification des auditoire entrant et sortant
+            # 3. Enregistrement de la vérification
             check_data = {
                 "matricule": matricule,
-                "auditorium_code": auditorium_code,
+                "auditorium_code": None,
                 "type": 'SCHEDULED',
                 "scheduled_time": scheduled_time,
                 "status": 'COMPLETED'
@@ -1031,12 +978,12 @@ def check_report():
             res_check = supabase.table("random_checks").insert(check_data).execute()
             check_id = res_check.data[0]['id']
             
-            # 5. Enregistrement du rapport détaillé
+            # 4. Enregistrement du rapport détaillé
             resp_data = {
                 "check_id": check_id,
                 "matricule": matricule,
-                "auditorium_code": auditorium_code,
-                "auditorium_version_id": aud['version'],
+                "auditorium_code": None,
+                "auditorium_version_id": None,
                 "latitude": lat,
                 "longitude": lon,
                 "accuracy_meters": accuracy,
@@ -1086,12 +1033,6 @@ def get_student_info(matricule):
             
             found_data['last_type'] = types[0] if types else None
             found_data['count_today'] = len(types)
-            
-            # Si le dernier pointage est une Entrée, on récupère l'auditoire
-            if found_data['last_type'] == 'Entrée':
-                res_aud = supabase.table("attendance_attempts").select("auditorium_code").eq("student_external_id", matricule).eq("result", "Accepté").gte("timestamp", today).order("timestamp", desc=True).limit(1).execute()
-                if res_aud.data:
-                    found_data['last_auditorium_code'] = res_aud.data[0]['auditorium_code']
 
             # Vérification de contrôle aléatoire en attente
             found_data['pending_check'] = None
@@ -1134,26 +1075,6 @@ def get_historique(matricule):
             res = query.execute()
             presences = res.data if res.data else []
 
-            # Récupérer l'auditoire depuis attendance_attempts
-            att_query = supabase.table("attendance_attempts").select(
-                "auditorium_code, timestamp"
-            ).eq("student_external_id", matricule).eq("result", "Accepté").order("timestamp", desc=True)
-
-            if date_from:
-                att_query = att_query.gte("timestamp", date_from)
-            if date_to:
-                att_query = att_query.lte("timestamp", date_to + "T23:59:59")
-
-            att_res = att_query.execute()
-            att_map = {}
-            for a in (att_res.data or []):
-                ts = (a.get('timestamp') or '')[:16]
-                att_map[ts] = a.get('auditorium_code', '')
-
-            for p in presences:
-                ts = (p.get('date_inscription') or '')[:16]
-                p['auditorium_code'] = att_map.get(ts, '')
-
             return jsonify({"presences": presences})
         else:
             conn = get_db_connection()
@@ -1177,7 +1098,7 @@ def get_historique(matricule):
                     presences.append({
                         "matricule": row[0], "type_presence": row[1],
                         "date_inscription": str(row[2]), "filiere": row[3],
-                        "faculte": row[4], "auditorium_code": ""
+                        "faculte": row[4]
                     })
             conn.close()
             return jsonify({"presences": presences})
@@ -1192,25 +1113,29 @@ def generate_qr():
     Supporte l'option de téléchargement via le paramètre ?download=1
     """
     download = request.args.get('download', '0') == '1'
-    # On utilise l'URL publique si elle est définie, sinon l'URL locale
+    # On utilise l'URL publique si elle est définie, sinon l'URL locale (HTTPS sur Render)
     if PUBLIC_URL:
         base_url = PUBLIC_URL.rstrip('/')
         target_url = f"{base_url}{url_for('attendance')}"
     else:
-        target_url = url_for('attendance', _external=True)
+        is_https = os.environ.get('RENDER') or request.headers.get('X-Forwarded-Proto', '') == 'https'
+        if is_https:
+            target_url = url_for('attendance', _external=True, _scheme='https')
+        else:
+            target_url = url_for('attendance', _external=True)
     
 
     
     qr = qrcode.QRCode(
         version=1,
         error_correction=qrcode.constants.ERROR_CORRECT_L,
-        box_size=10,
-        border=4,
+        box_size=12,
+        border=2,
     )
     qr.add_data(target_url)
     qr.make(fit=True)
 
-    img = qr.make_image(fill_color="navy", back_color="white")
+    img = qr.make_image(fill_color="#1b232e", back_color="white")
     
     # Sauvegarde de l'image dans un flux mémoire
     img_io = io.BytesIO()
@@ -1230,7 +1155,11 @@ def official_qr():
         base_url = PUBLIC_URL.rstrip('/')
         target_url = f"{base_url}{url_for('attendance')}"
     else:
-        target_url = url_for('attendance', _external=True)
+        is_https = os.environ.get('RENDER') or request.headers.get('X-Forwarded-Proto', '') == 'https'
+        if is_https:
+            target_url = url_for('attendance', _external=True, _scheme='https')
+        else:
+            target_url = url_for('attendance', _external=True)
         
     return render_template('qr_poster.html', target_url=target_url, now_timestamp=int(time.time()))
 

@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
@@ -373,7 +373,6 @@
                                 <th>Promotion</th>
                                 <th>Parcours / Filière</th>
                                 <th>Séances</th>
-                                <th>Amphi</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
@@ -385,7 +384,6 @@
                                     <td>{{ c.promotion or '—' }}</td>
                                     <td>{{ c.parcours or c.filiere or c.faculte or '—' }}</td>
                                     <td>{{ c.total_sessions or 0 }}</td>
-                                    <td>{{ c.auditorium_code or '—' }}</td>
                                     <td class="course-actions">
                                         <a href="{{ url_for('teachers.edit_course', course_id=c.id) }}" class="btn-edit" title="Modifier ce cours"><i class="fa-solid fa-pen"></i></a>
                                         <form action="{{ url_for('teachers.delete_course', course_id=c.id) }}" method="POST" style="display:inline;" onsubmit="return handleDeleteCourse(event, '{{ c.id }}', '{{ c.course_name }}');">
