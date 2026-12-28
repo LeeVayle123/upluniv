@@ -11,11 +11,14 @@ import base64
 import hashlib
 import hmac
 import io
+import json
 import os
 import secrets
 import smtplib
 import threading
 import time
+import urllib.error
+import urllib.request
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
@@ -247,55 +250,141 @@ def verify_otp_hash(matricule: str, code: str, expected_hash: str) -> bool:
     return hmac.compare_digest(hash_otp(matricule, code), expected_hash or "")
 
 
+def _otp_email_bodies(matricule: str, code: str) -> Tuple[str, str, str]:
+    subject = "UPL Présence — Votre code de confirmation"
+    text_body = (
+        f"Bonjour,\n\n"
+        f"Votre code de confirmation UPL Présence pour le matricule {matricule} est :\n\n"
+        f"    {code}\n\n"
+        f"Ce code expire dans 5 minutes.\n"
+        f"Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.\n\n"
+        f"— Université Protestante de Lubumbashi (UPL)"
+    )
+    html_body = (
+        f'<div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">'
+        f'<div style="background: #000080; color: #ffffff; padding: 18px 24px;">'
+        f'<h2 style="margin: 0; font-size: 18px;">UPL Présence — Code de confirmation</h2>'
+        f'</div>'
+        f'<div style="padding: 24px; color: #1e293b;">'
+        f'<p>Bonjour,</p>'
+        f'<p>Voici votre code de confirmation pour le matricule <strong>{matricule}</strong> :</p>'
+        f'<div style="margin: 20px 0; text-align: center; background: #f1f5f9; padding: 16px; border-radius: 10px; letter-spacing: 8px; font-size: 28px; font-weight: 800; color: #000080;">'
+        f'{code}'
+        f'</div>'
+        f'<p style="font-size: 13px; color: #475569;">Ce code expire dans <strong>5 minutes</strong>.</p>'
+        f'<p style="font-size: 12px; color: #94a3b8; margin-top: 20px;">Si vous n\'êtes pas à l\'origine de cette demande, ignorez simplement ce message.</p>'
+        f'</div>'
+        f'</div>'
+    )
+    return subject, text_body, html_body
+
+
+def _send_via_brevo(api_key: str, sender: str, to_email: str, subject: str, text_body: str, html_body: str) -> Tuple[bool, str]:
+    payload = {
+        "sender": {"name": "UPL Présence", "email": sender},
+        "to": [{"email": to_email}],
+        "subject": subject,
+        "textContent": text_body,
+        "htmlContent": html_body,
+    }
+    req = urllib.request.Request(
+        "https://api.brevo.com/v3/smtp/email",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "api-key": api_key,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            if 200 <= resp.status < 300:
+                return True, "Email envoyé via Brevo"
+            return False, f"Erreur Brevo HTTP {resp.status}"
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="ignore")[:240]
+        print(f"[OTP-BREVO-ERROR] HTTP {exc.code}: {body}")
+        return False, f"Erreur Brevo HTTP {exc.code}"
+    except Exception as exc:
+        print(f"[OTP-BREVO-ERROR] {exc}")
+        return False, f"Erreur Brevo: {exc}"
+
+
+def _send_via_resend(api_key: str, sender: str, to_email: str, subject: str, text_body: str, html_body: str) -> Tuple[bool, str]:
+    payload = {
+        "from": sender,
+        "to": [to_email],
+        "subject": subject,
+        "text": text_body,
+        "html": html_body,
+    }
+    req = urllib.request.Request(
+        "https://api.resend.com/emails",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            if 200 <= resp.status < 300:
+                return True, "Email envoyé via Resend"
+            return False, f"Erreur Resend HTTP {resp.status}"
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="ignore")[:240]
+        print(f"[OTP-RESEND-ERROR] HTTP {exc.code}: {body}")
+        return False, f"Erreur Resend HTTP {exc.code}"
+    except Exception as exc:
+        print(f"[OTP-RESEND-ERROR] {exc}")
+        return False, f"Erreur Resend: {exc}"
+
+
 def send_otp_email(to_email: str, code: str, matricule: str) -> Tuple[bool, str]:
     """
-    Envoie le code OTP à 6 chiffres par email via SMTP.
-    Variables d'environnement supportées :
-      SMTP_HOST, SMTP_PORT (587), SMTP_USER, SMTP_PASS, SMTP_FROM, SMTP_USE_SSL (false)
+    Envoie le code OTP à 6 chiffres par email.
+    Priorité (compatible Render Free où les ports SMTP 25/465/587 sont bloqués) :
+      1. API HTTPS Brevo  : BREVO_API_KEY (+ EMAIL_FROM ou SMTP_FROM)
+      2. API HTTPS Resend : RESEND_API_KEY (+ EMAIL_FROM ou SMTP_FROM, défaut onboarding@resend.dev)
+      3. SMTP classique   : SMTP_HOST, SMTP_PORT (587), SMTP_USER, SMTP_PASS, SMTP_FROM, SMTP_USE_SSL
     """
+    subject, text_body, html_body = _otp_email_bodies(matricule, code)
+    sender_env = (os.environ.get("EMAIL_FROM") or os.environ.get("SMTP_FROM") or "").strip()
+
+    # 1. Brevo API HTTPS (port 443)
+    brevo_key = os.environ.get("BREVO_API_KEY", "").strip()
+    if brevo_key:
+        if not sender_env:
+            return False, "EMAIL_FROM manquant pour Brevo (adresse expéditeur vérifiée)."
+        return _send_via_brevo(brevo_key, sender_env, to_email, subject, text_body, html_body)
+
+    # 2. Resend API HTTPS (port 443)
+    resend_key = os.environ.get("RESEND_API_KEY", "").strip()
+    if resend_key:
+        resend_sender = sender_env or "UPL Présence <onboarding@resend.dev>"
+        return _send_via_resend(resend_key, resend_sender, to_email, subject, text_body, html_body)
+
+    # 3. Fallback SMTP (local ou plan Render payant uniquement)
     host = os.environ.get("SMTP_HOST", "").strip()
     port = int(os.environ.get("SMTP_PORT", "587"))
     user = os.environ.get("SMTP_USER", "").strip()
     password = os.environ.get("SMTP_PASS", "").strip()
-    sender = os.environ.get("SMTP_FROM", user).strip() or "no-reply@upl-univ.local"
+    sender = sender_env or user or "no-reply@upl-univ.local"
     use_ssl = os.environ.get("SMTP_USE_SSL", "false").strip().lower() in ("1", "true", "yes")
 
     if not host or not user or not password:
-        # Mode pilote sans SMTP configuré : log serveur uniquement (jamais renvoyé à l'API prod)
-        print(f"[OTP-PILOT] Email SMTP non configuré. Code pour {matricule} -> {to_email} : {code}")
-        return False, "SMTP non configuré (mode pilote : vérifiez les logs serveur)."
+        print(f"[OTP-PILOT] Aucun service email configuré (BREVO_API_KEY / RESEND_API_KEY / SMTP). Code pour {matricule} -> {to_email} : {code}")
+        return False, "Service email non configuré (ajoutez BREVO_API_KEY ou RESEND_API_KEY + EMAIL_FROM sur Render)."
 
     msg = EmailMessage()
-    msg["Subject"] = "UPL Présence — Votre code de vérification (OTP)"
+    msg["Subject"] = subject
     msg["From"] = sender
     msg["To"] = to_email
-    msg.set_content(
-        f"Bonjour,\n\n"
-        f"Votre code de confirmation UPL Présence pour le matricule {matricule} est :\n\n"
-        f"    {code}\n\n"
-        f"Ce code expire dans 5 minutes et sert à associer définitivement ce téléphone à votre matricule.\n"
-        f"Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.\n\n"
-        f"— Université Protestante de Lubumbashi (UPL)"
-    )
-    msg.add_alternative(
-        f"""
-        <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
-            <div style="background: #000080; color: #ffffff; padding: 18px 24px;">
-                <h2 style="margin: 0; font-size: 18px;">UPL Présence — Vérification OTP</h2>
-            </div>
-            <div style="padding: 24px; color: #1e293b;">
-                <p>Bonjour,</p>
-                <p>Voici votre code de confirmation pour le matricule <strong>{matricule}</strong> :</p>
-                <div style="margin: 20px 0; text-align: center; background: #f1f5f9; padding: 16px; border-radius: 10px; letter-spacing: 8px; font-size: 28px; font-weight: 800; color: #000080;">
-                    {code}
-                </div>
-                <p style="font-size: 13px; color: #475569;">Ce code expire dans <strong>5 minutes</strong>. Il permet de vérifier votre adresse et de lier définitivement votre téléphone à votre matricule.</p>
-                <p style="font-size: 12px; color: #94a3b8; margin-top: 20px;">Si vous n'êtes pas à l'origine de cette demande, ignorez simplement ce message.</p>
-            </div>
-        </div>
-        """,
-        subtype="html",
-    )
+    msg.set_content(text_body)
+    msg.add_alternative(html_body, subtype="html")
 
     try:
         if use_ssl or port == 465:
