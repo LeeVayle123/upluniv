@@ -21,6 +21,9 @@
             <li class="nav-item {% if request.endpoint == 'official_qr' %}active{% endif %}">
                 <a href="{{ url_for('official_qr') }}"><i class="fa-solid fa-qrcode"></i> <span>QR Code</span></a>
             </li>
+            <li class="nav-item {% if request.endpoint == 'cp_qr_live' %}active{% endif %}">
+                <a href="{{ url_for('cp_qr_live') }}"><i class="fa-solid fa-arrows-rotate"></i> <span>QR Live (15s)</span></a>
+            </li>
             <li class="nav-item {% if request.endpoint == 'admin_timeline' %}active{% endif %}">
                 <a href="{{ url_for('admin_timeline') }}"><i class="fa-solid fa-clock-rotate-left"></i> <span>Timeline</span></a>
             </li>

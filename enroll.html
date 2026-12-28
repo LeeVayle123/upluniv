@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enregistrement & Vérification OTP - UPL</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --navy: #000080;
+            --navy-dark: #000050;
+            --red: #b91c1c;
+            --green: #15803d;
+            --bg: #f1f5f9;
+            --text: #1e293b;
+            --muted: #64748b;
+            --border: #e2e8f0;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100dvh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .card {
+            width: 100%;
+            max-width: 460px;
+            background: #ffffff;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 20px 40px -12px rgba(0, 0, 128, 0.18);
+            border: 1px solid var(--border);
+        }
+        .header {
+            background: var(--navy);
+            color: #ffffff;
+            padding: 22px 20px;
+            text-align: center;
+        }
+        .header img {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            border: 2px solid rgba(255,255,255,0.4);
+            background: #fff;
+            margin-bottom: 8px;
+        }
+        .header h1 { font-size: 1.25rem; font-weight: 800; }
+        .header p { font-size: 0.8rem; opacity: 0.88; margin-top: 4px; }
+        .body { padding: 20px; }
+        .tabs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 16px;
+            background: #f1f5f9;
+            padding: 4px;
+            border-radius: 12px;
+        }
+        .tab-btn {
+            border: none;
+            background: transparent;
+            padding: 9px;
+            border-radius: 9px;
+            font-family: inherit;
+            font-weight: 700;
+            font-size: 0.8rem;
+            color: var(--muted);
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .tab-btn.active {
+            background: #ffffff;
+            color: var(--navy);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+        }
+        .field { margin-bottom: 12px; }
+        .field label {
+            display: block;
+            font-size: 0.78rem;
+            font-weight: 700;
+            margin-bottom: 4px;
+            color: var(--text);
+        }
+        .field input, .field select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 0.9rem;
+            color: var(--text);
+            background: #fff;
+        }
+        .field input:focus, .field select:focus {
+            outline: none;
+            border-color: var(--navy);
+        }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 12px;
+            background: var(--navy);
+            color: #fff;
+            font-family: inherit;
+            font-size: 0.92rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 6px;
+        }
+        .btn:hover { background: var(--navy-dark); }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .btn-outline {
+            background: #fff;
+            color: var(--navy);
+            border: 1.5px solid var(--navy);
+            margin-top: 10px;
+        }
+        .alert {
+            padding: 10px 12px;
+            border-radius: 10px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            margin-bottom: 14px;
+            display: none;
+        }
+        .alert.error { display: block; background: #fee2e2; color: var(--red); border: 1px solid #fecaca; }
+        .alert.success { display: block; background: #dcfce7; color: var(--green); border: 1px solid #bbf7d0; }
+        .alert.info { display: block; background: #eff6ff; color: var(--navy); border: 1px solid #bfdbfe; }
+        .otp-input {
+            text-align: center;
+            font-size: 1.6rem !important;
+            font-weight: 800;
+            letter-spacing: 10px;
+        }
+        .note {
+            font-size: 0.74rem;
+            color: var(--muted);
+            line-height: 1.45;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px;
+            margin-bottom: 12px;
+        }
+        .back-link {
+            display: block;
+            text-align: center;
+            margin-top: 14px;
+            color: var(--navy);
+            text-decoration: none;
+            font-size: 0.82rem;
+            font-weight: 600;
+        }
+        .step { display: none; }
+        .step.active { display: block; }
+        .timer { font-size: 0.78rem; color: var(--muted); text-align: center; margin-top: 8px; }
+    </style>
+</head>
+
+<body>
+    <div class="card">
+        <div class="header">
+            <img src="{{ url_for('static', filename='logo_upl.png') }}" alt="Logo UPL">
+            <h1>S'enregistrer & Vérifier</h1>
+            <p>Validation OTP par email • Liaison 1 matricule = 1 téléphone</p>
+        </div>
+
+        <div class="body">
+            <div id="alert-box" class="alert"></div>
+
+            <!-- ÉTAPE 1 : PROFIL / PRÉ-ENRÔLEMENT -->
+            <div id="step-1" class="step active">
+                <div class="tabs">
+                    <button type="button" class="tab-btn active" id="tab-existing" onclick="setMode('existing')">J'ai déjà un compte</button>
+                    <button type="button" class="tab-btn" id="tab-new" onclick="setMode('new')">Nouveau compte</button>
+                </div>
+
+                <div class="note">
+                    <i class="fa-solid fa-shield-halved" style="color: var(--navy);"></i>
+                    La validation par code email associe <strong>définitivement ce téléphone</strong> à votre matricule.
+                    Tout changement ultérieur nécessite le décanat.
+                </div>
+
+                <form id="enroll-start-form">
+                    <div class="field">
+                        <label for="matricule">Matricule (10 caractères) *</label>
+                        <input type="text" id="matricule" name="matricule" maxlength="10" minlength="10" required placeholder="Ex: 2024021018" value="{{ matricule or '' }}">
+                    </div>
+
+                    <div class="field">
+                        <label for="email">Adresse email officielle *</label>
+                        <input type="email" id="email" name="email" required placeholder="prenom.nom@exemple.com">
+                    </div>
+
+                    <div id="new-fields" style="display: none;">
+                        <div class="grid-2">
+                            <div class="field">
+                                <label for="nom">Nom *</label>
+                                <input type="text" id="nom" name="nom" placeholder="Nom">
+                            </div>
+                            <div class="field">
+                                <label for="postnom">Postnom</label>
+                                <input type="text" id="postnom" name="postnom" placeholder="Postnom">
+                            </div>
+                        </div>
+                        <div class="grid-2">
+                            <div class="field">
+                                <label for="prenom">Prénom *</label>
+                                <input type="text" id="prenom" name="prenom" placeholder="Prénom">
+                            </div>
+                            <div class="field">
+                                <label for="sexe">Sexe *</label>
+                                <select id="sexe" name="sexe">
+                                    <option value="">Choisir</option>
+                                    <option value="M">Masculin (M)</option>
+                                    <option value="F">Féminin (F)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label for="faculte">Faculté *</label>
+                            <select id="faculte" name="faculte">
+                                <option value="">--- Sélectionner ---</option>
+                                <option value="Faculté de sciences informatiques">Faculté de sciences informatiques</option>
+                                <option value="Faculté de polytechnique">Faculté de polytechnique</option>
+                                <option value="Faculté des sciences economiques">Faculté des sciences economiques</option>
+                                <option value="Faculté de droit">Faculté de droit</option>
+                                <option value="Faculté de theologie">Faculté de theologie</option>
+                                <option value="Faculté des lettres et sciences humaines">Faculté des lettres et sciences humaines</option>
+                                <option value="Ecole d'architecture">Ecole d'architecture</option>
+                                <option value="Faculté des sciences de l'information et de la communication">Faculté des sciences de l'information et de la communication</option>
+                            </select>
+                        </div>
+                        <div class="grid-2">
+                            <div class="field">
+                                <label for="parcours">Parcours</label>
+                                <select id="parcours" name="parcours">
+                                    <option value="IAGE">IAGE</option>
+                                    <option value="TECHNOLOGIE">TECHNOLOGIE</option>
+                                    <option value="Autre">Autre</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="promotion">Promotion *</label>
+                                <select id="promotion" name="promotion">
+                                    <option value="">Choisir</option>
+                                    <option value="Bac1">Bac1</option>
+                                    <option value="Bac2">Bac2</option>
+                                    <option value="Bac3">Bac3</option>
+                                    <option value="Bac4">Bac4</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label for="filiere">Option / Filière (si applicable)</label>
+                            <select id="filiere" name="filiere">
+                                <option value="">Aucune</option>
+                                <option value="IA">IA</option>
+                                <option value="GL">GL</option>
+                                <option value="SI">SI</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn" id="btn-send-otp">
+                        <i class="fa-solid fa-paper-plane"></i> Recevoir le code par email
+                    </button>
+                </form>
+            </div>
+
+            <!-- ÉTAPE 2 : SAISIE OTP -->
+            <div id="step-2" class="step">
+                <p style="font-size: 0.86rem; text-align: center; margin-bottom: 14px;">
+                    Saisissez le code à <strong>6 chiffres</strong> envoyé à votre adresse email pour confirmer et lier ce téléphone.
+                </p>
+                <form id="enroll-verify-form">
+                    <div class="field">
+                        <label for="otp_code" style="text-align: center;">Code de confirmation (OTP)</label>
+                        <input type="text" id="otp_code" class="otp-input" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" required placeholder="000000">
+                    </div>
+                    <button type="submit" class="btn" id="btn-verify-otp">
+                        <i class="fa-solid fa-lock"></i> Valider & lier ce téléphone
+                    </button>
+                    <button type="button" class="btn btn-outline" onclick="backToStep1()">
+                        <i class="fa-solid fa-arrow-left"></i> Modifier / Renvoyer un code
+                    </button>
+                </form>
+                <div class="timer">Expiration du code dans <strong id="otp-timer">05:00</strong></div>
+            </div>
+
+            <!-- ÉTAPE 3 : CONFIRMATION -->
+            <div id="step-3" class="step" style="text-align: center;">
+                <div style="font-size: 3rem; color: var(--green); margin-bottom: 10px;">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+                <h2 style="color: var(--navy); margin-bottom: 6px;">Téléphone vérifié et lié</h2>
+                <p style="font-size: 0.86rem; color: var(--muted); margin-bottom: 18px;">
+                    Votre matricule est désormais associé à cet appareil. Vous pouvez revenir signer votre présence.
+                </p>
+                <a class="btn" id="go-attendance-btn" href="/attendance">
+                    <i class="fa-solid fa-qrcode"></i> Aller signer ma présence
+                </a>
+            </div>
+
+            <a class="back-link" href="/attendance{% if qr_sid %}?sid={{ qr_sid }}&sl={{ qr_sl }}&sg={{ qr_sg }}{% endif %}">
+                <i class="fa-solid fa-arrow-left"></i> Retour à la page de présence
+            </a>
+        </div>
+    </div>
+
+    <script>
+        let currentMode = 'existing';
+        let otpTimerInterval = null;
+        const params = new URLSearchParams(window.location.search);
+        const qrSid = params.get('sid') || '{{ qr_sid }}';
+        const qrSl = params.get('sl') || '{{ qr_sl }}';
+        const qrSg = params.get('sg') || '{{ qr_sg }}';
+
+        function setMode(mode) {
+            currentMode = mode;
+            document.getElementById('tab-existing').classList.toggle('active', mode === 'existing');
+            document.getElementById('tab-new').classList.toggle('active', mode === 'new');
+            const newFields = document.getElementById('new-fields');
+            newFields.style.display = mode === 'new' ? 'block' : 'none';
+            ['nom', 'prenom', 'sexe', 'faculte', 'promotion'].forEach(id => {
+                document.getElementById(id).required = (mode === 'new');
+            });
+            hideAlert();
+        }
+
+        function showAlert(msg, type) {
+            const box = document.getElementById('alert-box');
+            box.textContent = msg;
+            box.className = 'alert ' + type;
+        }
+        function hideAlert() {
+            const box = document.getElementById('alert-box');
+            box.className = 'alert';
+            box.textContent = '';
+        }
+
+        function showStep(n) {
+            document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+            document.getElementById('step-' + n).classList.add('active');
+        }
+
+        function backToStep1() {
+            if (otpTimerInterval) clearInterval(otpTimerInterval);
+            hideAlert();
+            showStep(1);
+        }
+
+        function startOtpTimer(seconds) {
+            if (otpTimerInterval) clearInterval(otpTimerInterval);
+            let remaining = seconds;
+            const el = document.getElementById('otp-timer');
+            const render = () => {
+                const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+                const s = String(remaining % 60).padStart(2, '0');
+                el.textContent = `${m}:${s}`;
+            };
+            render();
+            otpTimerInterval = setInterval(() => {
+                remaining -= 1;
+                if (remaining <= 0) {
+                    clearInterval(otpTimerInterval);
+                    el.textContent = 'Expiré';
+                    return;
+                }
+                render();
+            }, 1000);
+        }
+
+        document.getElementById('enroll-start-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideAlert();
+            const btn = document.getElementById('btn-send-otp');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Envoi en cours...';
+
+            const payload = {
+                matricule: document.getElementById('matricule').value.trim(),
+                email: document.getElementById('email').value.trim(),
+                device_label: navigator.userAgent.slice(0, 120),
+            };
+            if (currentMode === 'new') {
+                payload.nom = document.getElementById('nom').value.trim();
+                payload.postnom = document.getElementById('postnom').value.trim();
+                payload.prenom = document.getElementById('prenom').value.trim();
+                payload.sexe = document.getElementById('sexe').value;
+                payload.faculte = document.getElementById('faculte').value;
+                payload.parcours = document.getElementById('parcours').value;
+                payload.promotion = document.getElementById('promotion').value;
+                payload.filiere = document.getElementById('filiere').value;
+            }
+
+            try {
+                const res = await fetch('/api/enroll/start', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showAlert(data.message || 'Échec de validation', 'error');
+                } else {
+                    showAlert(data.message, 'info');
+                    showStep(2);
+                    startOtpTimer(data.expires_in_seconds || 300);
+                    document.getElementById('otp_code').focus();
+                }
+            } catch (err) {
+                showAlert('Échec de validation', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Recevoir le code par email';
+            }
+        });
+
+        document.getElementById('enroll-verify-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideAlert();
+            const btn = document.getElementById('btn-verify-otp');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Vérification...';
+
+            try {
+                const res = await fetch('/api/enroll/verify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        matricule: document.getElementById('matricule').value.trim(),
+                        otp_code: document.getElementById('otp_code').value.trim(),
+                    }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showAlert(data.message || 'Échec de validation', 'error');
+                } else {
+                    if (otpTimerInterval) clearInterval(otpTimerInterval);
+                    const target = qrSid
+                        ? `/attendance?sid=${encodeURIComponent(qrSid)}&sl=${encodeURIComponent(qrSl)}&sg=${encodeURIComponent(qrSg)}`
+                        : '/attendance';
+                    document.getElementById('go-attendance-btn').href = target;
+                    showAlert('Téléphone vérifié et lié à votre matricule.', 'success');
+                    showStep(3);
+                }
+            } catch (err) {
+                showAlert('Échec de validation', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-lock"></i> Valider & lier ce téléphone';
+            }
+        });
+    </script>
+</body>
+
+</html>

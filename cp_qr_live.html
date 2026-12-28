@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Dynamique Live (15s) - UPL</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --navy: #000080;
+            --red: #a61e22;
+            --yellow: #e3c22b;
+            --bg: #f1f5f9;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background: var(--bg);
+            color: var(--navy);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .rotation-banner {
+            background: var(--navy);
+            color: #ffffff;
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        .banner-left { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 0.92rem; }
+        .live-dot {
+            width: 11px; height: 11px; border-radius: 50%; background: #22c55e;
+            box-shadow: 0 0 0 4px rgba(34,197,94,0.28);
+            animation: pulse 1.4s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.2); opacity: 0.7; }
+        }
+        .mode-pill {
+            font-size: 0.72rem;
+            padding: 4px 10px;
+            border-radius: 99px;
+            background: rgba(255,255,255,0.16);
+            font-weight: 700;
+        }
+        .progress-track {
+            width: 100%;
+            height: 6px;
+            background: #cbd5e1;
+        }
+        .progress-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, var(--navy), var(--red));
+            transition: width 0.25s linear;
+        }
+        .stage {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            text-align: center;
+        }
+        .card {
+            background: #ffffff;
+            border-radius: 24px;
+            padding: 32px 36px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 128, 0.16);
+            max-width: 560px;
+            width: 100%;
+            border: 2px solid rgba(0, 0, 128, 0.12);
+        }
+        .header-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding-bottom: 14px;
+            border-bottom: 2px solid var(--navy);
+            margin-bottom: 20px;
+            text-align: left;
+        }
+        .header-brand { display: flex; align-items: center; gap: 10px; }
+        .header-brand img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; }
+        .badge-fac {
+            background: var(--navy);
+            color: #fff;
+            padding: 6px 10px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            line-height: 1.15;
+        }
+        .title { font-size: 2rem; font-weight: 900; text-transform: uppercase; margin-bottom: 6px; }
+        .subtitle { font-size: 0.88rem; font-weight: 600; color: #475569; margin-bottom: 18px; }
+        #qr-img {
+            width: 300px;
+            height: 300px;
+            max-width: 100%;
+            display: block;
+            margin: 0 auto 14px;
+            image-rendering: pixelated;
+        }
+        .countdown {
+            font-size: 1rem;
+            font-weight: 800;
+            color: var(--navy);
+            background: #eef2ff;
+            display: inline-block;
+            padding: 8px 18px;
+            border-radius: 99px;
+        }
+        .short-code-box {
+            margin-top: 14px;
+            padding: 10px 16px;
+            border-radius: 12px;
+            background: #fef9c3;
+            border: 1.5px solid #eab308;
+            color: #713f12;
+            font-weight: 800;
+            font-size: 1.1rem;
+            display: none;
+        }
+        .actions {
+            margin-top: 18px;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .btn {
+            border: none;
+            border-radius: 10px;
+            padding: 10px 16px;
+            font-family: inherit;
+            font-weight: 700;
+            font-size: 0.84rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            text-decoration: none;
+        }
+        .btn-navy { background: var(--navy); color: #fff; }
+        .btn-red { background: var(--red); color: #fff; }
+        .btn-light { background: #e2e8f0; color: #0f172a; }
+        .start-form {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            text-align: left;
+            margin-top: 10px;
+        }
+        .start-form input {
+            width: 100%;
+            padding: 12px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 0.95rem;
+        }
+        .stripes { width: 100%; margin-top: 22px; }
+        .s-red { height: 6px; background: var(--red); }
+        .s-yellow { height: 4px; background: var(--yellow); }
+        .s-navy { height: 14px; background: var(--navy); margin-top: 4px; }
+    </style>
+</head>
+
+<body>
+    <div class="rotation-banner">
+        <div class="banner-left">
+            <span class="live-dot" id="live-dot"></span>
+            <span id="banner-status">QR Dynamique • Rotation toutes les {{ rotation_seconds }}s</span>
+            <span class="mode-pill">
+                {% if require_dynamic_qr %}PRODUCTION (QR dynamique obligatoire){% else %}PILOTE (REQUIRE_DYNAMIC_QR=false){% endif %}
+            </span>
+        </div>
+        <div style="display:flex; gap:8px;">
+            <a href="{{ url_for('admin_timeline') }}" class="btn btn-light"><i class="fa-solid fa-shield-halved"></i> Alertes & Audit</a>
+            <a href="{{ url_for('official_qr') }}" class="btn btn-light"><i class="fa-solid fa-print"></i> Affiche</a>
+        </div>
+    </div>
+    <div class="progress-track">
+        <div class="progress-fill" id="progress-fill"></div>
+    </div>
+
+    <div class="stage">
+        <div class="card">
+            <div class="header-row">
+                <div class="header-brand">
+                    <img src="{{ url_for('static', filename='logo_upl.png') }}" alt="Logo UPL">
+                    <div>
+                        <div style="font-size: 1.35rem; font-weight: 900; line-height: 1;">UPL</div>
+                        <div style="font-size: 0.65rem; font-weight: 600;">Université Protestante de Lubumbashi</div>
+                    </div>
+                </div>
+                <div class="badge-fac">FACULTÉ<br>DES SCIENCES<br>INFORMATIQUES</div>
+            </div>
+
+            <!-- Panneau démarrage séance -->
+            <div id="start-panel" style="{% if session_uid %}display:none;{% endif %}">
+                <h1 class="title" style="font-size: 1.5rem;">Ouvrir une séance QR</h1>
+                <p class="subtitle">Le code projeté tournera automatiquement toutes les {{ rotation_seconds }} secondes pour bloquer les captures partagées à distance.</p>
+                <div class="start-form">
+                    <label style="font-weight: 700; font-size: 0.85rem;">Intitulé de la séance</label>
+                    <input type="text" id="session-label" placeholder="Ex: Algorithmique — Bac1 IAGE" value="Séance UPL">
+                    <button type="button" class="btn btn-navy" style="justify-content:center; padding:13px;" onclick="startSession()">
+                        <i class="fa-solid fa-play"></i> Lancer le QR dynamique (15s)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Panneau QR live -->
+            <div id="live-panel" style="{% if not session_uid %}display:none;{% endif %}">
+                <h1 class="title">SCANNE TA PRÉSENCE</h1>
+                <p class="subtitle" id="session-title">Séance en cours</p>
+                <img id="qr-img" src="" alt="QR Code Dynamique">
+                <div>
+                    <span class="countdown"><i class="fa-solid fa-rotate"></i> Renouvellement dans <span id="countdown-sec">{{ rotation_seconds }}</span>s</span>
+                </div>
+                <div class="short-code-box" id="short-code-box">
+                    Code court contrôle ciblé : <span id="short-code-value">----</span>
+                </div>
+                <div class="actions">
+                    <button type="button" class="btn btn-light" onclick="toggleShortCode()">
+                        <i class="fa-solid fa-key"></i> Afficher/Masquer code 4 chiffres
+                    </button>
+                    <button type="button" class="btn btn-red" onclick="closeSession()">
+                        <i class="fa-solid fa-stop"></i> Fermer la séance
+                    </button>
+                </div>
+            </div>
+
+            <div class="stripes">
+                <div class="s-red"></div>
+                <div class="s-yellow"></div>
+                <div class="s-navy"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let activeSessionUid = "{{ session_uid }}";
+        let rotationMs = {{ rotation_seconds }} * 1000;
+        let expiresAtMs = 0;
+        let refreshTimer = null;
+        let tickTimer = null;
+        let showCode = false;
+
+        async function startSession() {
+            const label = document.getElementById('session-label').value.trim() || 'Séance UPL';
+            const res = await fetch('/api/cp/qr/session/start', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ label, duration_hours: 4 }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                alert(data.message || 'Erreur lors de la création de la séance.');
+                return;
+            }
+            activeSessionUid = data.session_uid;
+            history.replaceState({}, '', `/cp/qr/live/${activeSessionUid}`);
+            document.getElementById('start-panel').style.display = 'none';
+            document.getElementById('live-panel').style.display = 'block';
+            fetchCurrentQr();
+        }
+
+        async function fetchCurrentQr() {
+            if (!activeSessionUid) return;
+            try {
+                const res = await fetch(`/api/cp/qr/session/${encodeURIComponent(activeSessionUid)}/current`);
+                const data = await res.json();
+                if (!res.ok) {
+                    document.getElementById('banner-status').textContent = data.message || 'Séance fermée';
+                    document.getElementById('live-dot').style.background = '#ef4444';
+                    clearTimeout(refreshTimer);
+                    clearInterval(tickTimer);
+                    return;
+                }
+                document.getElementById('qr-img').src = data.qr_data_url;
+                document.getElementById('session-title').textContent = data.label || 'Séance en cours';
+                document.getElementById('short-code-value').textContent = data.short_code || '----';
+                rotationMs = (data.rotation_seconds || 15) * 1000;
+                expiresAtMs = Date.now() + (data.expires_in_ms || rotationMs);
+
+                if (refreshTimer) clearTimeout(refreshTimer);
+                refreshTimer = setTimeout(fetchCurrentQr, Math.max(800, data.expires_in_ms || rotationMs));
+                startTick();
+            } catch (e) {
+                refreshTimer = setTimeout(fetchCurrentQr, 2500);
+            }
+        }
+
+        function startTick() {
+            if (tickTimer) clearInterval(tickTimer);
+            tickTimer = setInterval(() => {
+                const remMs = Math.max(0, expiresAtMs - Date.now());
+                const pct = Math.max(0, Math.min(100, (remMs / rotationMs) * 100));
+                document.getElementById('progress-fill').style.width = pct + '%';
+                document.getElementById('countdown-sec').textContent = Math.ceil(remMs / 1000);
+            }, 150);
+        }
+
+        function toggleShortCode() {
+            showCode = !showCode;
+            document.getElementById('short-code-box').style.display = showCode ? 'block' : 'none';
+        }
+
+        async function closeSession() {
+            if (!activeSessionUid) return;
+            if (!confirm('Fermer définitivement cette séance QR ?')) return;
+            await fetch(`/api/cp/qr/session/${encodeURIComponent(activeSessionUid)}/close`, { method: 'POST' });
+            clearTimeout(refreshTimer);
+            clearInterval(tickTimer);
+            activeSessionUid = '';
+            document.getElementById('live-panel').style.display = 'none';
+            document.getElementById('start-panel').style.display = 'block';
+            document.getElementById('banner-status').textContent = 'Séance fermée';
+            document.getElementById('live-dot').style.background = '#94a3b8';
+            history.replaceState({}, '', '/cp/qr/live');
+        }
+
+        if (activeSessionUid) {
+            fetchCurrentQr();
+        }
+    </script>
+</body>
+
+</html>

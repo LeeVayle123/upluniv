@@ -12,12 +12,16 @@ except ImportError:
     host = user = password = database = None
 
 import os
+import hmac
 import math
 import time
+import secrets
+from flask import make_response
 
 # --- MODIFICATION SUPABASE : Importations nécessaires ---
 from dotenv import load_dotenv
 from supabase import create_client, Client
+import security_v2 as sec
 
 # Chargement des variables d'environnement depuis le fichier .env
 load_dotenv()
@@ -119,7 +123,7 @@ if not os.path.isdir(static_dir):
     static_dir = basedir
 
 app = Flask(__name__, template_folder=template_dir, static_folder=static_dir)
-app.secret_key = 'admin_secret_key_2024'
+app.secret_key = sec.SECRET_KEY
 
 # --- CONFIGURATION DU SYSTÈME DE VALIDATION ---
 # valeurs peuvent être ajustées selon les besoins
@@ -155,8 +159,8 @@ AFTERNOON_EXIT_OPEN_TIME = "16:50"
 EXIT_COOLDOWN_SECONDS = 30 
 
 # --- sécurité admin pour empecher à n'import qui d'accèder sur l'interface admin---
-ADMIN_USERNAME = 'Lee-vayle'
-ADMIN_PASSWORD = 'Lee123#'
+ADMIN_USERNAME = os.environ.get('ADMIN_USERNAME', 'Lee-vayle')
+ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', 'Lee123#')
 
 def login_required(f):
     def wrapper(*args, **kwargs):
@@ -403,6 +407,69 @@ def init_sqlite_db():
                 status TEXT DEFAULT 'ACTIVE',
                 started_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 ended_at DATETIME
+            )
+        ''')
+
+        # --- TABLES SÉCURITÉ V2 / V3 (SQLite parity) ---
+        execute_sql(cursor, '''
+            CREATE TABLE IF NOT EXISTS audit_refusal_codes (
+                code TEXT PRIMARY KEY,
+                severity TEXT NOT NULL,
+                label_fr TEXT NOT NULL,
+                triggers_review INTEGER NOT NULL DEFAULT 0
+            )
+        ''')
+        for _code, _meta in sec.AUDIT_CODES.items():
+            execute_sql(
+                cursor,
+                "INSERT OR REPLACE INTO audit_refusal_codes (code, severity, label_fr, triggers_review) VALUES (?, ?, ?, ?)",
+                (_code, _meta["severity"], _meta["label_fr"], 1 if _meta["triggers_review"] else 0),
+            )
+
+        execute_sql(cursor, '''
+            CREATE TABLE IF NOT EXISTS otp_verifications (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                matricule TEXT NOT NULL,
+                channel TEXT NOT NULL,
+                destination TEXT NOT NULL,
+                code_hash TEXT NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                max_attempts INTEGER NOT NULL DEFAULT 5,
+                expires_at TEXT NOT NULL,
+                consumed_at TEXT,
+                pending_device_hash TEXT,
+                request_ip TEXT,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+
+        execute_sql(cursor, '''
+            CREATE TABLE IF NOT EXISTS qr_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_uid TEXT UNIQUE NOT NULL,
+                course_id INTEGER,
+                label TEXT,
+                hmac_secret TEXT NOT NULL,
+                rotation_seconds INTEGER NOT NULL DEFAULT 15,
+                short_code TEXT,
+                started_by TEXT,
+                status TEXT NOT NULL DEFAULT 'ACTIVE',
+                started_at TEXT,
+                expires_at TEXT,
+                ended_at TEXT
+            )
+        ''')
+
+        execute_sql(cursor, '''
+            CREATE TABLE IF NOT EXISTS device_reset_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                matricule TEXT NOT NULL,
+                old_device_hash_prefix TEXT,
+                old_device_label TEXT,
+                reason TEXT NOT NULL,
+                reset_by TEXT NOT NULL,
+                admin_ip TEXT,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )
         ''')
 
@@ -653,15 +720,39 @@ def ensure_columns():
                 ('faculte',          'TEXT', 'VARCHAR(200)'),
                 ('parcours',         'TEXT', 'VARCHAR(150)'),
                 ('filiere',          'TEXT', 'VARCHAR(150)'),
+                ('qr_session_id',    'INTEGER', 'BIGINT'),
+                ('device_verified',  'INTEGER DEFAULT 0', 'TINYINT(1) DEFAULT 0'),
+                ('review_status',    "TEXT DEFAULT 'VALID'", "VARCHAR(20) DEFAULT 'VALID'"),
             ],
             'students': [
-                ('faculte',  'TEXT', 'VARCHAR(200)'),
-                ('parcours', 'TEXT', 'VARCHAR(150)'),
-                ('filiere',  'TEXT', 'VARCHAR(150)'),
+                ('faculte',           'TEXT', 'VARCHAR(200)'),
+                ('parcours',          'TEXT', 'VARCHAR(150)'),
+                ('filiere',           'TEXT', 'VARCHAR(150)'),
+                ('email',             'TEXT', 'VARCHAR(200)'),
+                ('telephone',         'TEXT', 'VARCHAR(50)'),
+                ('otp_verified',      'INTEGER DEFAULT 0', 'TINYINT(1) DEFAULT 0'),
+                ('otp_verified_at',   'TEXT', 'DATETIME'),
+                ('bound_device_hash', 'TEXT', 'VARCHAR(128)'),
+                ('device_bound_at',   'TEXT', 'DATETIME'),
+                ('device_label',      'TEXT', 'VARCHAR(200)'),
+                ('device_locked',     'INTEGER DEFAULT 0', 'TINYINT(1) DEFAULT 0'),
+                ('enrollment_status', "TEXT DEFAULT 'LEGACY'", "VARCHAR(30) DEFAULT 'LEGACY'"),
+            ],
+            'attendance_attempts': [
+                ('refusal_code',       'TEXT', 'VARCHAR(40)'),
+                ('review_status',      "TEXT DEFAULT 'REJECTED'", "VARCHAR(20) DEFAULT 'REJECTED'"),
+                ('qr_session_id',      'INTEGER', 'BIGINT'),
+                ('qr_slot',            'INTEGER', 'BIGINT'),
+                ('device_hash_prefix', 'TEXT', 'VARCHAR(20)'),
+                ('reviewed_by',        'TEXT', 'VARCHAR(100)'),
+                ('reviewed_at',        'TEXT', 'DATETIME'),
+                ('review_note',        'TEXT', 'TEXT'),
             ],
             'attendance_checks': [
                 ('expected_value', 'TEXT', 'VARCHAR(50)'),
                 ('received_value', 'TEXT', 'VARCHAR(50)'),
+                ('created_at',     'TEXT', 'DATETIME'),
+                ('expires_at',     'TEXT', 'DATETIME'),
             ],
         }
 
@@ -706,7 +797,172 @@ def index():
 # Route pour la page de présence
 @app.route('/attendance')
 def attendance():
-    return render_template('attendance.html')
+    return render_template(
+        'attendance.html',
+        require_dynamic_qr=sec.REQUIRE_DYNAMIC_QR,
+        qr_sid=request.args.get('sid', ''),
+        qr_sl=request.args.get('sl', ''),
+        qr_sg=request.args.get('sg', ''),
+    )
+
+# Route pour l'auto-enregistrement / pré-enrôlement vérifié (OTP + liaison téléphone)
+@app.route('/enroll')
+def enroll_page():
+    return render_template(
+        'enroll.html',
+        matricule=request.args.get('matricule', '').strip(),
+        qr_sid=request.args.get('sid', ''),
+        qr_sl=request.args.get('sl', ''),
+        qr_sg=request.args.get('sg', ''),
+    )
+
+# --- HELPERS BDD V2/V3 (Supabase + fallback SQLite/MySQL) ---
+def _v2_get_student(matricule):
+    if supabase:
+        try:
+            res = supabase.table("students").select("*").eq("matricule", matricule).limit(1).execute()
+            if res.data:
+                return dict(res.data[0]), "supabase"
+        except Exception as e:
+            print(f"V2 Supabase get_student error: {e}")
+    conn = get_db_connection()
+    cursor = conn.cursor() if isinstance(conn, sqlite3.Connection) else conn.cursor(dictionary=True)
+    execute_sql(cursor, "SELECT * FROM students WHERE matricule = %s", (matricule,))
+    row = cursor.fetchone()
+    cursor.close()
+    conn.close()
+    return (dict(row) if row else None), "local"
+
+
+def _v2_device_used_by_other(device_hash, matricule):
+    if not device_hash:
+        return False
+    if supabase:
+        try:
+            res = supabase.table("students").select("matricule").eq("bound_device_hash", device_hash).neq("matricule", matricule).limit(1).execute()
+            if res.data:
+                return True
+        except Exception:
+            pass
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        execute_sql(cursor, "SELECT matricule FROM students WHERE bound_device_hash = %s AND matricule != %s", (device_hash, matricule))
+        hit = cursor.fetchone() is not None
+        cursor.close()
+        conn.close()
+        return hit
+    except Exception:
+        return False
+
+
+def _v2_get_qr_session(session_uid):
+    if not session_uid:
+        return None, None
+    if supabase:
+        try:
+            res = supabase.table("qr_sessions").select("*").eq("session_uid", session_uid).limit(1).execute()
+            if res.data:
+                return dict(res.data[0]), "supabase"
+        except Exception as e:
+            print(f"V2 Supabase get_qr_session error: {e}")
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor() if isinstance(conn, sqlite3.Connection) else conn.cursor(dictionary=True)
+        execute_sql(cursor, "SELECT * FROM qr_sessions WHERE session_uid = %s", (session_uid,))
+        row = cursor.fetchone()
+        cursor.close()
+        conn.close()
+        return (dict(row) if row else None), "local"
+    except Exception:
+        return None, None
+
+
+def _v2_get_active_qr_short_code():
+    now_iso = datetime.now(timezone.utc).isoformat()
+    if supabase:
+        try:
+            res = supabase.table("qr_sessions").select("id, short_code, expires_at").eq("status", "ACTIVE").order("started_at", desc=True).limit(1).execute()
+            if res.data:
+                s = res.data[0]
+                exp = sec.parse_iso_utc(s.get("expires_at"))
+                if not exp or exp > datetime.now(timezone.utc):
+                    return s.get("short_code")
+        except Exception:
+            pass
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        execute_sql(cursor, "SELECT short_code, expires_at FROM qr_sessions WHERE status = 'ACTIVE' ORDER BY id DESC LIMIT 1")
+        row = cursor.fetchone()
+        cursor.close()
+        conn.close()
+        if row:
+            code, exp_val = row[0], row[1]
+            exp = sec.parse_iso_utc(exp_val)
+            if not exp or exp > datetime.now(timezone.utc):
+                return code
+    except Exception:
+        pass
+    return None
+
+
+def _v2_record_attempt(attempt_data):
+    """Enregistre une tentative d'audit avec refusal_code et review_status (sans casser si colonnes manquantes)."""
+    if supabase:
+        try:
+            supabase.table("attendance_attempts").insert(attempt_data).execute()
+            return
+        except Exception as e:
+            # Fallback si la migration SQL n'a pas encore été exécutée sur Supabase
+            minimal = {k: v for k, v in attempt_data.items() if k in {
+                "student_external_id", "auditorium_code", "latitude", "longitude",
+                "accuracy_meters", "device_id", "ip", "device_info", "distance",
+                "result", "reason", "auditorium_version", "timestamp",
+            }}
+            try:
+                supabase.table("attendance_attempts").insert(minimal).execute()
+                return
+            except Exception as e2:
+                print(f"V2 Supabase record_attempt error: {e} / {e2}")
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        execute_sql(
+            cursor,
+            """
+            INSERT INTO attendance_attempts
+            (student_external_id, auditorium_code, latitude, longitude, accuracy_meters, timestamp,
+             device_id, ip, device_info, distance, result, reason, auditorium_version,
+             refusal_code, review_status, qr_session_id, qr_slot, device_hash_prefix)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                attempt_data.get("student_external_id"),
+                None,
+                attempt_data.get("latitude"),
+                attempt_data.get("longitude"),
+                attempt_data.get("accuracy_meters"),
+                attempt_data.get("timestamp"),
+                attempt_data.get("device_id"),
+                attempt_data.get("ip"),
+                attempt_data.get("device_info"),
+                attempt_data.get("distance"),
+                attempt_data.get("result"),
+                attempt_data.get("reason"),
+                None,
+                attempt_data.get("refusal_code"),
+                attempt_data.get("review_status"),
+                attempt_data.get("qr_session_id"),
+                attempt_data.get("qr_slot"),
+                attempt_data.get("device_hash_prefix"),
+            ),
+        )
+        conn.commit()
+        cursor.close()
+        conn.close()
+    except Exception as e:
+        print(f"V2 local record_attempt error: {e}")
 
 # Route de redirection courte pour "masquer" le lien du code QR
 @app.route('/s')
@@ -717,17 +973,23 @@ def short_presence_redirect():
 @app.route('/check_attendance', methods=['POST'])
 def check_attendance():
     """
-    SYSTÈME DE VALIDATION DE PRÉSENCE.
-    Vérifie la position GPS par rapport à la zone du campus UPL.
+    SYSTÈME DE VALIDATION DE PRÉSENCE V2/V3.
+    Vérification croisée : QR dynamique 15s + cookie appareil lié (1 matricule = 1 téléphone)
+    + compte OTP vérifié + GPS campus UPL + séquence/doublon.
+    Retour étudiant STRICTEMENT neutre (anti-indice) :
+      - Succès : "Présence signée"
+      - Refus  : "Échec de validation"
+    Motif exact et horodatage conservés dans attendance_attempts (audit décanat/prof).
     """
-    # 1. Récupération des données du formulaire
     matricule = request.form.get('matricule', '').strip()
-    if len(matricule) != 10:
-        return jsonify({"status": "error", "message": "Le matricule doit faire exactement 10 caractères."}), 400
     type_presence = request.form.get('type_presence', 'Entrée')
-    device_signature = request.form.get('device_signature', 'Unknown-Device')
-    
-    # Données GPS et métatonnées
+    if type_presence not in ('Entrée', 'Sortie'):
+        type_presence = 'Entrée'
+
+    qr_sid = (request.form.get('qr_sid') or '').strip()
+    qr_sl = (request.form.get('qr_sl') or '').strip()
+    qr_sg = (request.form.get('qr_sg') or '').strip()
+
     try:
         lat = float(request.form.get('latitude')) if request.form.get('latitude') else None
         lon = float(request.form.get('longitude')) if request.form.get('longitude') else None
@@ -735,186 +997,214 @@ def check_attendance():
     except (ValueError, TypeError):
         lat, lon, accuracy = None, None, 0
 
-    # Infos supplémentaires pour le journal (immuable)
-    user_ip = request.remote_addr
+    user_ip = request.headers.get('X-Forwarded-For', request.remote_addr or '').split(',')[0].strip()
     device_info = request.headers.get('User-Agent', '')
-    now_lubumbashi = datetime.now(timezone(timedelta(hours=2))).replace(tzinfo=None)
-    today_date = now_lubumbashi.strftime('%Y-%m-%d')
+    device_hash = sec.get_device_hash_from_request(request)
+    dev_prefix = sec.device_hash_prefix(device_hash)
+    now_lub = sec.now_lubumbashi()
+    today_date = now_lub.strftime('%Y-%m-%d')
+
+    distance = calculate_distance(lat, lon, UNIV_CENTER_LAT, UNIV_CENTER_LON)
+    refusal_code = "OK"
+    internal_reason = ""
+    result = "Accepté"
+    review_status = "VALID"
+    qr_session_id = None
+    qr_slot = None
+    student_data_dict = None
+
+    def _reject(code, detail, force_review=None):
+        meta = sec.AUDIT_CODES.get(code, {"triggers_review": False, "label_fr": code})
+        rev = "TO_VERIFY" if (force_review if force_review is not None else meta["triggers_review"]) else "REJECTED"
+        _v2_record_attempt({
+            "student_external_id": matricule or None,
+            "auditorium_code": None,
+            "latitude": lat,
+            "longitude": lon,
+            "accuracy_meters": accuracy,
+            "device_id": dev_prefix or "NO_COOKIE",
+            "ip": user_ip,
+            "device_info": device_info,
+            "distance": distance if distance != float('inf') else None,
+            "result": "Rejeté",
+            "reason": f"[{code}] {detail}",
+            "auditorium_version": None,
+            "timestamp": now_lub.isoformat(),
+            "refusal_code": code,
+            "review_status": rev,
+            "qr_session_id": qr_session_id,
+            "qr_slot": qr_slot,
+            "device_hash_prefix": dev_prefix,
+        })
+        return jsonify({"status": "error", "message": sec.STUDENT_FAILURE_MSG}), 403
 
     try:
-        conn = get_db_connection()
-        cursor = conn.cursor()
+        # 0. Limitation de débit (anti force brute)
+        if sec.is_rate_limited(f"att:{user_ip}:{matricule}", limit=12, window_seconds=60):
+            return _reject("RATE_LIMITED", "Trop de tentatives de pointage en moins d'une minute")
 
-        # 2. Calcul de la distance par rapport au campus UPL et validation GPS
-        distance = calculate_distance(lat, lon, UNIV_CENTER_LAT, UNIV_CENTER_LON)
-        max_allowed_distance = UNIV_MAX_RADIUS_M
-        
+        # 1. Format matricule
+        if len(matricule) != 10:
+            return _reject("STUDENT_UNKNOWN", f"Format de matricule invalide ({len(matricule)} caractères)")
+
+        # 2. Validation QR dynamique (obligatoire si REQUIRE_DYNAMIC_QR=true, sinon validé dès qu'il est présent)
+        has_qr_params = bool(qr_sid or qr_sl or qr_sg)
+        if sec.REQUIRE_DYNAMIC_QR or has_qr_params:
+            if not qr_sid or not qr_sl or not qr_sg:
+                return _reject("QR_MISSING", "Paramètres QR dynamiques absents (REQUIRE_DYNAMIC_QR actif)")
+            qr_sess, _ = _v2_get_qr_session(qr_sid)
+            if not qr_sess:
+                return _reject("QR_SESSION_CLOSED", f"Séance QR inconnue : {qr_sid}")
+            qr_session_id = qr_sess.get("id")
+            if qr_sess.get("status") != "ACTIVE":
+                return _reject("QR_SESSION_CLOSED", f"Séance QR non active ({qr_sess.get('status')})")
+            exp = sec.parse_iso_utc(qr_sess.get("expires_at"))
+            if exp and exp < datetime.now(timezone.utc):
+                return _reject("QR_SESSION_CLOSED", f"Séance QR expirée ({qr_sid})")
+            ok_qr, qr_code, qr_slot = sec.verify_qr_token(
+                qr_sess.get("hmac_secret", ""),
+                qr_sid,
+                qr_sl,
+                qr_sg,
+                int(qr_sess.get("rotation_seconds") or sec.QR_ROTATION_SECONDS),
+                sec.QR_GRACE_SLOTS,
+            )
+            if not ok_qr:
+                return _reject(qr_code, f"Jeton QR refusé (sid={qr_sid}, slot={qr_sl})")
+
+        # 3. Validation GPS
         if lat is None or lon is None:
-            reason = "GPS manquant"
-            result = "Rejeté"
-        elif accuracy > ACCURACY_MAX:
-            reason = f"Précision GPS insuffisante ({accuracy}m > {ACCURACY_MAX}m)"
-            result = "Rejeté"
-        else:
-            result = "Accepté"
-            if distance > max_allowed_distance:
-                reason = f"Hors zone ({int(distance)}m)"
+            return _reject("GPS_MISSING", "Coordonnées GPS absentes")
+        if accuracy > ACCURACY_MAX:
+            return _reject("GPS_LOW_ACCURACY", f"Précision GPS insuffisante ({int(accuracy)}m > {int(ACCURACY_MAX)}m)")
+        if distance > UNIV_MAX_RADIUS_M:
+            return _reject("OUT_OF_ZONE", f"Position hors périmètre campus UPL ({int(distance)}m > {int(UNIV_MAX_RADIUS_M)}m)")
 
-        # 4. Vérification de l'étudiant
-        # --- MODIFICATION SUPABASE : Recherche globale sur le Cloud ---
+        # 4. Vérification étudiant + statut OTP obligatoire (y compris LEGACY — aucune liaison auto)
+        student_data_dict, _ = _v2_get_student(matricule)
+        if not student_data_dict:
+            return _reject("STUDENT_UNKNOWN", f"Matricule introuvable : {matricule}")
+
+        otp_ok = bool(student_data_dict.get("otp_verified"))
+        bound_hash = student_data_dict.get("bound_device_hash") or ""
+        if not otp_ok or student_data_dict.get("enrollment_status") not in ("VERIFIED",):
+            return _reject("STUDENT_UNVERIFIED", "Compte non vérifié par OTP (pré-enrôlement requis)")
+
+        # 5. Verrouillage strict 1 matricule = 1 téléphone
+        if not bound_hash:
+            return _reject("DEVICE_UNBOUND", "Aucun téléphone lié (enrôlement OTP requis)")
+        if not device_hash:
+            return _reject("DEVICE_MISMATCH", "Cookie d'appareil absent ou falsifié sur un compte verrouillé")
+        if not hmac.compare_digest(device_hash, bound_hash):
+            return _reject("DEVICE_MISMATCH", f"Second téléphone détecté (reçu={dev_prefix}, attendu={bound_hash[:12]})")
+        if _v2_device_used_by_other(device_hash, matricule):
+            return _reject("DEVICE_MISMATCH", "Appareil partagé entre plusieurs matricules")
+
+        # 6. Limite quotidienne et séquence Entrée -> Sortie
+        today_types = []
         if supabase:
-            student_res = supabase.table("students").select("*").eq("matricule", matricule).execute()
-            if student_res.data:
-                student_data_dict = student_res.data[0]
-                found = True
-            else:
-                found = False
-        else:
-            # Fallback table locale (nouvelle table globale)
-            found = False
             try:
-                query = "SELECT nom, postnom, prenom, filiere, promotion, sexe, faculte, parcours FROM students WHERE matricule = %s"
-                execute_sql(cursor, query, (matricule,))
-                res = cursor.fetchone()
-                if res:
-                    # Convertir res en dictionnaire pour compatibilité
-                    student_data_dict = {
-                        "nom": res[0], "postnom": res[1], "prenom": res[2], 
-                        "filiere": res[3], "promotion": res[4], "sexe": res[5], 
-                        "faculte": res[6], "parcours": res[7]
-                    }
-                    found = True
-            except Exception as e:
-                print(f"Erreur vérification étudiant local: {e}")
-        
-        if not found:
-            reason = "Matricule inconnu"
-            result = "Rejeté"
-        elif result == "Accepté":
-            # 4.1 Limite de 4 pointages par jour (2 entrées / 2 sorties)
-            if supabase:
-                res_count = supabase.table("presences").select("id", count="exact").eq("matricule", matricule).gte("date_inscription", today_date).execute()
-                already_count = res_count.count
-            else:
-                check_limit_query = "SELECT COUNT(*) FROM presences WHERE matricule = %s AND date(date_inscription) = %s"
-                execute_sql(cursor, check_limit_query, (matricule, today_date))
-                count_res = cursor.fetchone()
-                already_count = count_res[0] if isinstance(count_res, (list, tuple)) else (count_res['COUNT(*)'] if 'COUNT(*)' in count_res else 0)
-            
-            if already_count >= 4:
-                reason = "Limite de 4 pointages par jour atteinte (2 Entrées / 2 Sorties)"
-                result = "Rejeté"
+                res_seq = supabase.table("presences").select("type_presence").eq("matricule", matricule).gte("date_inscription", today_date).order("date_inscription", desc=True).execute()
+                today_types = [r['type_presence'] for r in (res_seq.data or [])]
+            except Exception:
+                today_types = []
+        else:
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            execute_sql(cursor, "SELECT type_presence FROM presences WHERE matricule = %s AND date(date_inscription) = %s ORDER BY date_inscription DESC", (matricule, today_date))
+            rows = cursor.fetchall()
+            today_types = [r[0] for r in rows]
+            cursor.close()
+            conn.close()
 
-            if result == "Accepté":
-                # Logique de séquence (Entrée -> Sortie)
-                if supabase:
-                    res_seq = supabase.table("presences").select("type_presence").eq("matricule", matricule).gte("date_inscription", today_date).order("date_inscription", desc=True).execute()
-                    today_types = [r['type_presence'] for r in res_seq.data]
-                else:
-                    check_sequence_query = "SELECT type_presence FROM presences WHERE matricule = %s AND date(date_inscription) = %s ORDER BY date_inscription DESC"
-                    execute_sql(cursor, check_sequence_query, (matricule, today_date))
-                    history = cursor.fetchall()
-                    today_types = [row['type_presence'] if not isinstance(row, dict) else row.get('type_presence') for row in history]
-                    today_types = [t if t else (row[0] if isinstance(row, (list, tuple)) else None) for t, row in zip(today_types, history)]
-                
-                last_type = today_types[0] if today_types else None
-                
-                if type_presence == 'Entrée' and last_type == 'Entrée':
-                    reason = "Déjà une entrée active"
-                    result = "Rejeté"
-                elif type_presence == 'Sortie':
-                    if last_type != 'Entrée':
-                        reason = "Pas d'entrée correspondante"
-                        result = "Rejeté"
+        if len(today_types) >= 4:
+            return _reject("DAILY_LIMIT", f"Limite quotidienne atteinte ({len(today_types)}/4)")
 
-        # 5. JOURNALISATION (attendance_attempts)
-        # --- MODIFICATION SUPABASE : Journalisation Cloud ---
-        attempt_data = {
+        last_type = today_types[0] if today_types else None
+        if type_presence == 'Entrée' and last_type == 'Entrée':
+            return _reject("DUPLICATE_ENTRY", "Entrée déjà active sans sortie")
+        if type_presence == 'Sortie' and last_type != 'Entrée':
+            return _reject("NO_OPEN_ENTRY", "Sortie sans entrée correspondante")
+
+        # 7. Enregistrement d'audit OK + présence
+        _v2_record_attempt({
             "student_external_id": matricule,
             "auditorium_code": None,
             "latitude": lat,
             "longitude": lon,
             "accuracy_meters": accuracy,
-            "device_id": device_signature,
+            "device_id": dev_prefix,
             "ip": user_ip,
             "device_info": device_info,
             "distance": distance,
-            "result": result,
-            "reason": reason if result == "Rejeté" else locals().get('reason', None),
+            "result": "Accepté",
+            "reason": "[OK] Présence validée (QR + GPS + appareil)",
             "auditorium_version": None,
-            "timestamp": now_lubumbashi.isoformat()
+            "timestamp": now_lub.isoformat(),
+            "refusal_code": "OK",
+            "review_status": "VALID",
+            "qr_session_id": qr_session_id,
+            "qr_slot": qr_slot,
+            "device_hash_prefix": dev_prefix,
+        })
+
+        status_geoloc = "Validé"
+        presence_data = {
+            "matricule": matricule,
+            "nom": student_data_dict.get('nom'),
+            "postnom": student_data_dict.get('postnom'),
+            "prenom": student_data_dict.get('prenom'),
+            "sexe": student_data_dict.get('sexe'),
+            "parcours": student_data_dict.get('parcours'),
+            "promotion": student_data_dict.get('promotion'),
+            "filiere": student_data_dict.get('filiere'),
+            "faculte": student_data_dict.get('faculte'),
+            "type_presence": type_presence,
+            "device_signature": dev_prefix,
+            "latitude": lat,
+            "longitude": lon,
+            "status_geoloc": status_geoloc,
+            "date_inscription": now_lub.isoformat(),
+            "qr_session_id": qr_session_id,
+            "device_verified": True,
+            "review_status": "VALID",
         }
-        
+
         if supabase:
-            supabase.table("attendance_attempts").insert(attempt_data).execute()
-        else:
-            insert_attempt = """
-                INSERT INTO attendance_attempts 
-                (student_external_id, auditorium_code, latitude, longitude, accuracy_meters, timestamp, device_id, ip, device_info, distance, result, reason, auditorium_version)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """
-            execute_sql(cursor, insert_attempt, (matricule, None, lat, lon, accuracy, now_lubumbashi, device_signature, user_ip, device_info, distance, result, attempt_data["reason"], None))
-        
-        # 6. Si validé, enregistrement final
-        if result == "Accepté":
-            # Status personnalisé pour l'admin
-            status_geoloc = "Validé"
-            if distance > max_allowed_distance:
-                status_geoloc = f"Fraude (Hors Zone : {int(distance)}m)"
-            
-            # --- MODIFICATION SUPABASE : Enregistrement de la présence sur le Cloud ---
-            presence_data = {
-                "matricule": matricule,
-                "nom": student_data_dict.get('nom'),
-                "postnom": student_data_dict.get('postnom'),
-                "prenom": student_data_dict.get('prenom'),
-                "sexe": student_data_dict.get('sexe'),
-                "parcours": student_data_dict.get('parcours'),
-                "promotion": student_data_dict.get('promotion'),
-                "filiere": student_data_dict.get('filiere'),
-                "faculte": student_data_dict.get('faculte'),
-                "type_presence": type_presence,
-                "device_signature": device_signature,
-                "latitude": lat,
-                "longitude": lon,
-                "status_geoloc": status_geoloc,
-                "date_inscription": now_lubumbashi.isoformat()
-            }
-            if supabase:
+            try:
                 supabase.table("presences").insert(presence_data).execute()
-            else:
-                # Table globale locale
-                insert_query = """
-                    INSERT INTO presences 
-                    (matricule, nom, postnom, prenom, sexe, parcours, promotion, filiere, faculte, type_presence, device_signature, latitude, longitude, status_geoloc, date_inscription) 
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                """
-                execute_sql(cursor, insert_query, (matricule, presence_data['nom'], presence_data['postnom'], presence_data['prenom'], presence_data['sexe'], presence_data['parcours'], presence_data['promotion'], presence_data['filiere'], presence_data['faculte'], type_presence, device_signature, lat, lon, status_geoloc, now_lubumbashi))
-            
-            if not supabase:
-                conn.commit()
-                cursor.close()
-                conn.close()
-            # Retour enrichi pour le client: étiquette de géolocalisation et distance
-            return jsonify({
-                "status": "success",
-                "message": "Présence enregistrée avec succès",
-                "status_geoloc": status_geoloc,
-                "distance_m": int(distance) if isinstance(distance, (int, float)) and distance != float('inf') else None
-            })
+            except Exception:
+                minimal_pres = {k: v for k, v in presence_data.items() if k not in ("qr_session_id", "device_verified", "review_status")}
+                supabase.table("presences").insert(minimal_pres).execute()
         else:
-            if not supabase:
-                conn.commit()
-                cursor.close()
-                conn.close()
-            return jsonify({"status": "error", "message": reason if "reason" in locals() else "Validation échouée"}), 403
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            execute_sql(
+                cursor,
+                """
+                INSERT INTO presences
+                (matricule, nom, postnom, prenom, sexe, parcours, promotion, filiere, faculte,
+                 type_presence, device_signature, latitude, longitude, status_geoloc, date_inscription,
+                 qr_session_id, device_verified, review_status)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    matricule, presence_data['nom'], presence_data['postnom'], presence_data['prenom'],
+                    presence_data['sexe'], presence_data['parcours'], presence_data['promotion'],
+                    presence_data['filiere'], presence_data['faculte'], type_presence, dev_prefix,
+                    lat, lon, status_geoloc, now_lub.isoformat(), qr_session_id, 1, "VALID",
+                ),
+            )
+            conn.commit()
+            cursor.close()
+            conn.close()
+
+        # Retour STRICTEMENT neutre côté étudiant (anti-indice)
+        return jsonify({"status": "success", "message": sec.STUDENT_SUCCESS_MSG})
 
     except Exception as e:
         traceback.print_exc()
-        if 'conn' in locals() and conn: 
-            try: conn.close()
-            except: pass
-        return jsonify({"error": f"Erreur Interne: {str(e)}"}), 500
+        return _reject("QR_INVALID", f"Erreur interne: {e}")
 
 
 @app.route('/api/tracking/config')
@@ -967,19 +1257,41 @@ def check_report():
             if distance > max_allowed:
                 if scheduled_time == "15S_CHECK" or (scheduled_time and scheduled_time.startswith("TEST_SUIVI")):
                     result = "fraude"
-                    reason = f"Signal fraude : le matricule {matricule} est toujours hors zone"
+                    reason = f"[DEPARTED_EARLY] Signal fraude : le matricule {matricule} est toujours hors zone"
                 elif scheduled_time == "10:30":
                     result = "breaktime"
                     reason = "Hors zone pendant le break"
                 elif scheduled_time == "10:40":
                     result = "fraude"
-                    reason = "Signal fraude : toujours hors zone après le break"
+                    reason = "[DEPARTED_EARLY] Signal fraude : toujours hors zone après le break"
                 elif scheduled_time == "15:00":
                     result = "pause"
                     reason = "Signal hors zone pendant la pause"
                 else:
-                    result = "hors zone"
-                    reason = f"Distance excessive: {int(distance)}m"
+                    result = "à vérifier"
+                    reason = f"[DEPARTED_EARLY] Sortie de zone détectée ({int(distance)}m)"
+
+                # Trace audit DEPARTED_EARLY -> file À vérifier côté CP/prof
+                _v2_record_attempt({
+                    "student_external_id": matricule,
+                    "auditorium_code": None,
+                    "latitude": lat,
+                    "longitude": lon,
+                    "accuracy_meters": accuracy,
+                    "device_id": sec.device_hash_prefix(sec.get_device_hash_from_request(request)) or device_signature,
+                    "ip": user_ip,
+                    "device_info": device_info,
+                    "distance": distance,
+                    "result": "Alerte",
+                    "reason": reason,
+                    "auditorium_version": None,
+                    "timestamp": now_lub.isoformat(),
+                    "refusal_code": "DEPARTED_EARLY",
+                    "review_status": "TO_VERIFY",
+                    "qr_session_id": None,
+                    "qr_slot": None,
+                    "device_hash_prefix": sec.device_hash_prefix(sec.get_device_hash_from_request(request)),
+                })
             elif accuracy > ACCURACY_MAX:
                  result = "non vérifié"
                  reason = f"Précision GPS insuffisante ({int(accuracy)}m)"
@@ -1025,70 +1337,79 @@ def check_report():
 @app.route('/api/student/<path:matricule>')
 def get_student_info(matricule):
     """
-    Recherche un étudiant par son matricule (Supabase avec fallback SQLite/MySQL).
+    Contrôle anti-énumération V2/V3 :
+    Ne retourne les informations nominatives de l'étudiant QUE si le cookie signé
+    upl_device correspond au téléphone verrouillé pour ce matricule.
+    Sinon, renvoie un statut neutre invitant à l'enrôlement / vérification OTP.
     """
     matricule = matricule.strip()
     if len(matricule) != 10:
-        return jsonify({"error": "Le matricule doit faire exactement 10 caractères."}), 400
+        return jsonify({"status": "error", "message": sec.STUDENT_FAILURE_MSG}), 400
     try:
-        now_lub = datetime.now(timezone(timedelta(hours=2))).replace(tzinfo=None)
+        device_hash = sec.get_device_hash_from_request(request)
+        student, source = _v2_get_student(matricule)
+
+        if not student:
+            return jsonify({"bound": False, "needs_enrollment": True, "message": "Enregistrement requis"}), 200
+
+        otp_ok = bool(student.get("otp_verified"))
+        bound_hash = student.get("bound_device_hash") or ""
+        is_verified_device = (
+            otp_ok
+            and student.get("enrollment_status") == "VERIFIED"
+            and bool(bound_hash)
+            and bool(device_hash)
+            and hmac.compare_digest(device_hash, bound_hash)
+        )
+
+        if not is_verified_device:
+            # Ne jamais exposer nom / prénom / promotion sans preuve d'appareil lié
+            return jsonify({"bound": False, "needs_enrollment": True, "message": "Enregistrement / vérification OTP requis"}), 200
+
+        now_lub = sec.now_lubumbashi()
         today = now_lub.strftime('%Y-%m-%d')
+        types = []
+        pending_check = None
 
-        found_data = None
-        if supabase:
+        if source == "supabase" and supabase:
+            pres_res = supabase.table("presences").select("type_presence").eq("matricule", matricule).gte("date_inscription", today).order("date_inscription", desc=True).execute()
+            types = [p['type_presence'] for p in (pres_res.data or [])]
             try:
-                res = supabase.table("students").select("*").eq("matricule", matricule).execute()
-                if res.data:
-                    found_data = dict(res.data[0])
-                    pres_res = supabase.table("presences").select("type_presence").eq("matricule", matricule).gte("date_inscription", today).order("date_inscription", desc=True).execute()
-                    types = [p['type_presence'] for p in (pres_res.data or [])]
-                    found_data['last_type'] = types[0] if types else None
-                    found_data['count_today'] = len(types)
-
-                    found_data['pending_check'] = None
-                    try:
-                        check_res = supabase.table("random_checks").select("id, type").eq("matricule", matricule).eq("status", "PENDING").order("created_at", desc=True).limit(1).execute()
-                        if check_res.data:
-                            found_data['pending_check'] = check_res.data[0]
-                    except Exception:
-                        found_data['pending_check'] = None
-                    return jsonify(found_data)
-            except Exception as e_supa:
-                print(f"AVERTISSEMENT /api/student Supabase ({e_supa}), fallback local.")
-
-        # Fallback local (SQLite / MySQL)
-        conn = get_db_connection()
-        if isinstance(conn, sqlite3.Connection):
-            cursor = conn.cursor()
+                check_res = supabase.table("random_checks").select("id, type").eq("matricule", matricule).eq("status", "PENDING").order("created_at", desc=True).limit(1).execute()
+                if check_res.data:
+                    pending_check = check_res.data[0]
+            except Exception:
+                pending_check = None
         else:
-            cursor = conn.cursor(dictionary=True)
-
-        execute_sql(cursor, "SELECT * FROM students WHERE matricule = %s", (matricule,))
-        row = cursor.fetchone()
-        if not row:
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            if isinstance(conn, sqlite3.Connection):
+                execute_sql(cursor, "SELECT type_presence FROM presences WHERE matricule = %s AND date(date_inscription) = %s ORDER BY date_inscription DESC", (matricule, today))
+            else:
+                execute_sql(cursor, "SELECT type_presence FROM presences WHERE matricule = %s AND DATE(date_inscription) = %s ORDER BY date_inscription DESC", (matricule, today))
+            rows = cursor.fetchall()
+            types = [r[0] for r in rows]
             cursor.close()
             conn.close()
-            return jsonify({"error": "Étudiant non trouvé"}), 404
 
-        found_data = dict(row) if not isinstance(row, dict) else dict(row)
-
-        if isinstance(conn, sqlite3.Connection):
-            execute_sql(cursor, "SELECT type_presence FROM presences WHERE matricule = %s AND date(date_inscription) = %s ORDER BY date_inscription DESC", (matricule, today))
-        else:
-            execute_sql(cursor, "SELECT type_presence FROM presences WHERE matricule = %s AND DATE(date_inscription) = %s ORDER BY date_inscription DESC", (matricule, today))
-        pres_rows = cursor.fetchall()
-        types = [r['type_presence'] if (isinstance(r, dict) or hasattr(r, 'keys')) else r[0] for r in pres_rows]
-        cursor.close()
-        conn.close()
-
-        found_data['last_type'] = types[0] if types else None
-        found_data['count_today'] = len(types)
-        found_data['pending_check'] = None
-        return jsonify(found_data)
+        return jsonify({
+            "bound": True,
+            "needs_enrollment": False,
+            "matricule": matricule,
+            "nom": student.get("nom"),
+            "postnom": student.get("postnom"),
+            "prenom": student.get("prenom"),
+            "promotion": student.get("promotion"),
+            "filiere": student.get("filiere"),
+            "faculte": student.get("faculte"),
+            "last_type": types[0] if types else None,
+            "count_today": len(types),
+            "pending_check": pending_check,
+        })
 
     except Exception as e:
         traceback.print_exc()
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"status": "error", "message": sec.STUDENT_FAILURE_MSG}), 500
 
 @app.route('/api/historique/<path:matricule>')
 def get_historique(matricule):
@@ -1666,17 +1987,17 @@ def respond_to_check():
 @login_required
 def trigger_check():
     """
-    Simule le déclenchement d'un contrôle aléatoire pour un étudiant via Supabase.
+    Déclenche un contrôle ciblé (code court 4 chiffres de la séance QR active).
     """
-    matricule = request.json.get('matricule')
-    pin = "1234" 
-    
+    matricule = (request.json or {}).get('matricule', '').strip()
+    active_code = _v2_get_active_qr_short_code()
+    pin = active_code or f"{secrets.randbelow(10000):04d}"
+
     try:
         if supabase:
-            # 1. On trouve la dernière tentative acceptée aujourd'hui sur Supabase
-            now_lub = datetime.now(timezone(timedelta(hours=2))).replace(tzinfo=None)
+            now_lub = sec.now_lubumbashi()
             today = now_lub.strftime('%Y-%m-%d')
-            
+
             res_att = supabase.table("attendance_attempts") \
                 .select("id") \
                 .eq("student_external_id", matricule) \
@@ -1684,21 +2005,21 @@ def trigger_check():
                 .gte("timestamp", today) \
                 .order("timestamp", desc=True) \
                 .limit(1).execute()
-            
+
             if not res_att.data:
-                return jsonify({"status": "error", "message": "Aucune présence valide trouvée pour cet étudiant aujourd'hui sur le cloud"}), 404
-                
+                return jsonify({"status": "error", "message": "Aucune présence valide trouvée pour cet étudiant aujourd'hui"}), 404
+
             attempt_id = res_att.data[0]['id']
-            
-            # 2. Insertion du check
+            expires_at = (datetime.now(timezone.utc) + timedelta(minutes=2)).isoformat()
             supabase.table("attendance_checks").insert({
                 "attempt_id": attempt_id,
                 "check_type": 'PIN',
                 "expected_value": pin,
-                "status": 'PENDING'
+                "status": 'PENDING',
+                "expires_at": expires_at,
             }).execute()
-            
-            return jsonify({"status": "success", "message": "Contrôle déclenché (PIN attendu: 1234)"})
+
+            return jsonify({"status": "success", "message": f"Contrôle ciblé déclenché (code séance : {pin}, expire dans 2 min)"})
         else:
             return jsonify({"status": "error", "message": "Supabase non configuré"}), 500
     except Exception as e:
@@ -2367,6 +2688,599 @@ def api_admin_stats_summary():
     except Exception as e:
         traceback.print_exc()
         return jsonify({"error": str(e)}), 500
+
+# ============================================================================
+# ROUTES SÉCURITÉ V2 / V3
+# - Auto-enregistrement & pré-enrôlement vérifié par OTP Email
+# - QR dynamique 15s (console CP / professeur)
+# - Audit / alertes À vérifier & réinitialisation d'appareil (décanat)
+# ============================================================================
+
+@app.route('/api/enroll/start', methods=['POST'])
+def api_enroll_start():
+    """
+    Démarre l'auto-enregistrement (nouvel étudiant) OU le pré-enrôlement OTP
+    (étudiant existant LEGACY). Refuse tout compte déjà verrouillé sur un autre téléphone.
+    """
+    data = request.get_json(silent=True) or request.form or {}
+    matricule = str(data.get('matricule', '')).strip()
+    email = str(data.get('email', '')).strip().lower()
+    telephone = str(data.get('telephone', '')).strip()
+    nom = str(data.get('nom', '')).strip()
+    postnom = str(data.get('postnom', '')).strip()
+    prenom = str(data.get('prenom', '')).strip()
+    sexe = str(data.get('sexe', '')).strip().upper()
+    parcours = str(data.get('parcours', '')).strip()
+    promotion = str(data.get('promotion', '')).strip()
+    filiere = str(data.get('filiere', '')).strip()
+    faculte = str(data.get('faculte', '')).strip()
+    device_label = str(data.get('device_label', '')).strip()[:120] or request.headers.get('User-Agent', '')[:120]
+
+    user_ip = request.headers.get('X-Forwarded-For', request.remote_addr or '').split(',')[0].strip()
+
+    if sec.is_rate_limited(f"enroll_start:{user_ip}:{matricule}", limit=5, window_seconds=900):
+        return jsonify({"status": "error", "message": "Trop de demandes de code. Réessayez dans quelques minutes."}), 429
+
+    if len(matricule) != 10:
+        return jsonify({"status": "error", "message": "Le matricule doit contenir exactement 10 caractères."}), 400
+    if not email or '@' not in email or '.' not in email:
+        return jsonify({"status": "error", "message": "Veuillez saisir une adresse email valide."}), 400
+
+    neutral_msg = "Si les informations sont valides, un code de confirmation (OTP) a été envoyé à votre adresse email."
+
+    # Récupère ou génère un cookie d'appareil signé pour ce téléphone
+    existing_cookie_raw = sec.verify_device_cookie(request.cookies.get(sec.DEVICE_COOKIE_NAME))
+    if existing_cookie_raw:
+        signed_cookie = f"{existing_cookie_raw}.{hmac.new(sec.SECRET_KEY.encode('utf-8'), existing_cookie_raw.encode('utf-8'), sec.hashlib.sha256).hexdigest()}"
+        dev_hash = sec.hash_device_token(existing_cookie_raw)
+    else:
+        signed_cookie, dev_hash, _ = sec.issue_device_token()
+
+    try:
+        # Un téléphone déjà lié à un autre matricule actif ne peut pas enrôler un 2e matricule
+        if _v2_device_used_by_other(dev_hash, matricule):
+            _v2_record_attempt({
+                "student_external_id": matricule,
+                "auditorium_code": None,
+                "latitude": None,
+                "longitude": None,
+                "accuracy_meters": 0,
+                "device_id": sec.device_hash_prefix(dev_hash),
+                "ip": user_ip,
+                "device_info": device_label,
+                "distance": None,
+                "result": "Rejeté",
+                "reason": "[DEVICE_MISMATCH] Tentative d'enrôlement avec un téléphone déjà lié à un autre matricule",
+                "auditorium_version": None,
+                "timestamp": sec.now_lubumbashi().isoformat(),
+                "refusal_code": "DEVICE_MISMATCH",
+                "review_status": "TO_VERIFY",
+                "qr_session_id": None,
+                "qr_slot": None,
+                "device_hash_prefix": sec.device_hash_prefix(dev_hash),
+            })
+            resp = make_response(jsonify({"status": "error", "message": sec.STUDENT_FAILURE_MSG}), 403)
+            return resp
+
+        existing_student, source = _v2_get_student(matricule)
+        if existing_student:
+            # Si déjà verrouillé sur un téléphone différent -> seul le décanat peut réinitialiser
+            bound_hash = existing_student.get("bound_device_hash") or ""
+            if existing_student.get("device_locked") and bound_hash and not hmac.compare_digest(bound_hash, dev_hash):
+                _v2_record_attempt({
+                    "student_external_id": matricule,
+                    "auditorium_code": None,
+                    "latitude": None,
+                    "longitude": None,
+                    "accuracy_meters": 0,
+                    "device_id": sec.device_hash_prefix(dev_hash),
+                    "ip": user_ip,
+                    "device_info": device_label,
+                    "distance": None,
+                    "result": "Rejeté",
+                    "reason": "[DEVICE_MISMATCH] Tentative de ré-enrôlement OTP sur un compte déjà verrouillé",
+                    "auditorium_version": None,
+                    "timestamp": sec.now_lubumbashi().isoformat(),
+                    "refusal_code": "DEVICE_MISMATCH",
+                    "review_status": "TO_VERIFY",
+                    "qr_session_id": None,
+                    "qr_slot": None,
+                    "device_hash_prefix": sec.device_hash_prefix(dev_hash),
+                })
+                return jsonify({"status": "error", "message": sec.STUDENT_FAILURE_MSG}), 403
+
+            # Si l'étudiant existant a déjà un email enregistré différent, on évite la prise de contrôle du compte
+            stored_email = (existing_student.get("email") or "").strip().lower()
+            if stored_email and stored_email != email:
+                return jsonify({"status": "otp_sent", "message": neutral_msg, "email_sent": False}), 200
+
+            # Mettre à jour email / téléphone si non encore renseignés
+            if not stored_email:
+                upd = {"email": email, "enrollment_status": "PENDING_OTP", "device_label": device_label}
+                if telephone:
+                    upd["telephone"] = telephone
+                if source == "supabase" and supabase:
+                    supabase.table("students").update(upd).eq("matricule", matricule).execute()
+                else:
+                    conn = get_db_connection()
+                    cursor = conn.cursor()
+                    execute_sql(cursor, "UPDATE students SET email=%s, telephone=%s, enrollment_status='PENDING_OTP', device_label=%s WHERE matricule=%s", (email, telephone or existing_student.get("telephone"), device_label, matricule))
+                    conn.commit()
+                    cursor.close()
+                    conn.close()
+        else:
+            # Nouvel étudiant -> création du profil en statut PENDING_OTP
+            if not nom or not prenom or not faculte or not promotion or sexe not in ('M', 'F'):
+                return jsonify({"status": "error", "message": "Veuillez renseigner tous les champs obligatoires (Nom, Prénom, Sexe, Faculté, Promotion)."}), 400
+            student_row = {
+                "matricule": matricule,
+                "nom": nom,
+                "postnom": postnom,
+                "prenom": prenom,
+                "sexe": sexe,
+                "parcours": parcours,
+                "promotion": promotion,
+                "filiere": filiere,
+                "faculte": faculte,
+                "email": email,
+                "telephone": telephone,
+                "otp_verified": False,
+                "device_locked": False,
+                "device_label": device_label,
+                "enrollment_status": "PENDING_OTP",
+            }
+            if supabase:
+                supabase.table("students").insert(student_row).execute()
+            else:
+                conn = get_db_connection()
+                cursor = conn.cursor()
+                execute_sql(
+                    cursor,
+                    """INSERT INTO students (matricule, nom, postnom, prenom, sexe, parcours, promotion, filiere, faculte, email, telephone, otp_verified, device_locked, device_label, enrollment_status)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 0, 0, %s, 'PENDING_OTP')""",
+                    (matricule, nom, postnom, prenom, sexe, parcours, promotion, filiere, faculte, email, telephone, device_label),
+                )
+                conn.commit()
+                cursor.close()
+                conn.close()
+
+        # Génération & persistance du hash OTP (expire dans 5 min)
+        otp_code = sec.generate_otp_code()
+        otp_hash = sec.hash_otp(matricule, otp_code)
+        expires_at = (datetime.now(timezone.utc) + timedelta(seconds=sec.OTP_TTL_SECONDS)).isoformat()
+        otp_row = {
+            "matricule": matricule,
+            "channel": "email",
+            "destination": email,
+            "code_hash": otp_hash,
+            "attempts": 0,
+            "max_attempts": sec.OTP_MAX_ATTEMPTS,
+            "expires_at": expires_at,
+            "pending_device_hash": dev_hash,
+            "request_ip": user_ip,
+        }
+        if supabase:
+            supabase.table("otp_verifications").insert(otp_row).execute()
+        else:
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            execute_sql(
+                cursor,
+                """INSERT INTO otp_verifications (matricule, channel, destination, code_hash, attempts, max_attempts, expires_at, pending_device_hash, request_ip)
+                   VALUES (%s, %s, %s, %s, 0, %s, %s, %s, %s)""",
+                (matricule, "email", email, otp_hash, sec.OTP_MAX_ATTEMPTS, expires_at, dev_hash, user_ip),
+            )
+            conn.commit()
+            cursor.close()
+            conn.close()
+
+        email_ok, _email_info = sec.send_otp_email(email, otp_code, matricule)
+
+        resp = make_response(jsonify({
+            "status": "otp_sent",
+            "message": neutral_msg,
+            "email_sent": email_ok,
+            "expires_in_seconds": sec.OTP_TTL_SECONDS,
+        }), 200)
+        sec.set_device_cookie(resp, signed_cookie, request)
+        return resp
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({"status": "error", "message": "Erreur lors de l'envoi du code. Vérifiez vos informations et la migration SQL."}), 500
+
+
+@app.route('/api/enroll/verify', methods=['POST'])
+def api_enroll_verify():
+    """
+    Vérifie le code OTP à 6 chiffres et verrouille définitivement
+    la liaison 1 matricule = 1 téléphone (cookie HttpOnly Secure).
+    """
+    data = request.get_json(silent=True) or request.form or {}
+    matricule = str(data.get('matricule', '')).strip()
+    otp_code = str(data.get('otp_code', '')).strip()
+    user_ip = request.headers.get('X-Forwarded-For', request.remote_addr or '').split(',')[0].strip()
+
+    if sec.is_rate_limited(f"enroll_verify:{user_ip}:{matricule}", limit=10, window_seconds=300):
+        return jsonify({"status": "error", "message": sec.STUDENT_FAILURE_MSG}), 429
+    if len(matricule) != 10 or len(otp_code) != 6 or not otp_code.isdigit():
+        return jsonify({"status": "error", "message": sec.STUDENT_FAILURE_MSG}), 400
+
+    now_utc = datetime.now(timezone.utc)
+    now_iso = now_utc.isoformat()
+
+    try:
+        otp_row = None
+        backend = "local"
+        if supabase:
+            try:
+                res = supabase.table("otp_verifications").select("*").eq("matricule", matricule).is_("consumed_at", "null").order("created_at", desc=True).limit(1).execute()
+                if res.data:
+                    otp_row = dict(res.data[0])
+                    backend = "supabase"
+            except Exception as e:
+                print(f"V2 Supabase otp lookup error: {e}")
+
+        if not otp_row:
+            conn = get_db_connection()
+            cursor = conn.cursor() if isinstance(conn, sqlite3.Connection) else conn.cursor(dictionary=True)
+            execute_sql(cursor, "SELECT * FROM otp_verifications WHERE matricule = %s AND consumed_at IS NULL ORDER BY id DESC LIMIT 1", (matricule,))
+            r = cursor.fetchone()
+            cursor.close()
+            conn.close()
+            if r:
+                otp_row = dict(r)
+                backend = "local"
+
+        if not otp_row:
+            return jsonify({"status": "error", "message": sec.STUDENT_FAILURE_MSG}), 403
+
+        exp = sec.parse_iso_utc(otp_row.get("expires_at"))
+        attempts = int(otp_row.get("attempts") or 0)
+        max_attempts = int(otp_row.get("max_attempts") or sec.OTP_MAX_ATTEMPTS)
+
+        if attempts >= max_attempts or (exp and exp < now_utc):
+            return jsonify({"status": "error", "message": sec.STUDENT_FAILURE_MSG}), 403
+
+        if not sec.verify_otp_hash(matricule, otp_code, otp_row.get("code_hash", "")):
+            new_attempts = attempts + 1
+            if backend == "supabase" and supabase:
+                supabase.table("otp_verifications").update({"attempts": new_attempts}).eq("id", otp_row["id"]).execute()
+            else:
+                conn = get_db_connection()
+                cursor = conn.cursor()
+                execute_sql(cursor, "UPDATE otp_verifications SET attempts=%s WHERE id=%s", (new_attempts, otp_row["id"]))
+                conn.commit()
+                cursor.close()
+                conn.close()
+            return jsonify({"status": "error", "message": sec.STUDENT_FAILURE_MSG}), 403
+
+        # Récupération du cookie d'appareil signé
+        raw_cookie = sec.verify_device_cookie(request.cookies.get(sec.DEVICE_COOKIE_NAME))
+        pending_hash = otp_row.get("pending_device_hash") or ""
+        if not raw_cookie or not hmac.compare_digest(sec.hash_device_token(raw_cookie), pending_hash):
+            return jsonify({"status": "error", "message": sec.STUDENT_FAILURE_MSG}), 403
+
+        if _v2_device_used_by_other(pending_hash, matricule):
+            return jsonify({"status": "error", "message": sec.STUDENT_FAILURE_MSG}), 403
+
+        # Consomme l'OTP et verrouille le couple matricule <-> téléphone
+        if backend == "supabase" and supabase:
+            supabase.table("otp_verifications").update({"consumed_at": now_iso}).eq("id", otp_row["id"]).execute()
+            supabase.table("students").update({
+                "otp_verified": True,
+                "otp_verified_at": now_iso,
+                "bound_device_hash": pending_hash,
+                "device_bound_at": now_iso,
+                "device_locked": True,
+                "enrollment_status": "VERIFIED",
+            }).eq("matricule", matricule).execute()
+        else:
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            execute_sql(cursor, "UPDATE otp_verifications SET consumed_at=%s WHERE id=%s", (now_iso, otp_row["id"]))
+            execute_sql(
+                cursor,
+                """UPDATE students SET otp_verified=1, otp_verified_at=%s, bound_device_hash=%s,
+                   device_bound_at=%s, device_locked=1, enrollment_status='VERIFIED'
+                   WHERE matricule=%s""",
+                (now_iso, pending_hash, now_iso, matricule),
+            )
+            conn.commit()
+            cursor.close()
+            conn.close()
+
+        signed_cookie = f"{raw_cookie}.{hmac.new(sec.SECRET_KEY.encode('utf-8'), raw_cookie.encode('utf-8'), sec.hashlib.sha256).hexdigest()}"
+        resp = make_response(jsonify({
+            "status": "success",
+            "message": "Téléphone vérifié et lié à votre matricule.",
+        }), 200)
+        sec.set_device_cookie(resp, signed_cookie, request)
+        return resp
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({"status": "error", "message": sec.STUDENT_FAILURE_MSG}), 500
+
+
+# --- QR DYNAMIQUE 15s (CONSOLE CP / PROFESSEUR) ---
+def _can_manage_qr():
+    return ('admin_logged_in' in session) or ('teacher_id' in session) or ('teacher_matricule' in session)
+
+
+def _qr_manager_required(f):
+    def wrapper(*args, **kwargs):
+        if not _can_manage_qr():
+            if request.path.startswith('/api/'):
+                return jsonify({"error": "Authentication required"}), 401
+            return redirect(url_for('admin_login'))
+        return f(*args, **kwargs)
+    wrapper.__name__ = f.__name__
+    return wrapper
+
+
+@app.route('/cp/qr/live')
+@app.route('/cp/qr/live/<session_uid>')
+@_qr_manager_required
+def cp_qr_live(session_uid=None):
+    return render_template(
+        'cp_qr_live.html',
+        session_uid=session_uid or '',
+        require_dynamic_qr=sec.REQUIRE_DYNAMIC_QR,
+        rotation_seconds=sec.QR_ROTATION_SECONDS,
+    )
+
+
+@app.route('/api/cp/qr/session/start', methods=['POST'])
+@_qr_manager_required
+def api_qr_session_start():
+    body = request.get_json(silent=True) or {}
+    label = str(body.get('label', 'Séance de cours')).strip()[:120] or 'Séance de cours'
+    course_id = body.get('course_id')
+    duration_hours = max(1, min(12, int(body.get('duration_hours', 4))))
+    started_by = session.get('teacher_matricule') or session.get('teacher_name') or ADMIN_USERNAME
+
+    sess_data = sec.create_qr_session_data(
+        label=label,
+        started_by=started_by,
+        course_id=course_id,
+        duration_hours=duration_hours,
+    )
+    try:
+        if supabase:
+            supabase.table("qr_sessions").insert(sess_data).execute()
+        else:
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            execute_sql(
+                cursor,
+                """INSERT INTO qr_sessions (session_uid, course_id, label, hmac_secret, rotation_seconds, short_code, started_by, status, started_at, expires_at)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                (
+                    sess_data["session_uid"], sess_data["course_id"], sess_data["label"],
+                    sess_data["hmac_secret"], sess_data["rotation_seconds"], sess_data["short_code"],
+                    sess_data["started_by"], sess_data["status"], sess_data["started_at"], sess_data["expires_at"],
+                ),
+            )
+            conn.commit()
+            cursor.close()
+            conn.close()
+        return jsonify({
+            "status": "success",
+            "session_uid": sess_data["session_uid"],
+            "label": sess_data["label"],
+            "rotation_seconds": sess_data["rotation_seconds"],
+            "short_code": sess_data["short_code"],
+            "expires_at": sess_data["expires_at"],
+        })
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+
+@app.route('/api/cp/qr/session/<session_uid>/current')
+@_qr_manager_required
+def api_qr_session_current(session_uid):
+    qr_sess, _ = _v2_get_qr_session(session_uid)
+    if not qr_sess or qr_sess.get("status") != "ACTIVE":
+        return jsonify({"status": "error", "message": "Séance inactive ou introuvable"}), 404
+
+    exp = sec.parse_iso_utc(qr_sess.get("expires_at"))
+    if exp and exp < datetime.now(timezone.utc):
+        return jsonify({"status": "error", "message": "Séance expirée"}), 410
+
+    rot = int(qr_sess.get("rotation_seconds") or sec.QR_ROTATION_SECONDS)
+    slot, expires_in_ms = sec.current_qr_slot(rot)
+    sig = sec.compute_qr_signature(qr_sess.get("hmac_secret", ""), session_uid, slot)
+
+    if PUBLIC_URL:
+        base_url = PUBLIC_URL.rstrip('/')
+        target_url = f"{base_url}/attendance?sid={session_uid}&sl={slot}&sg={sig}"
+    else:
+        is_https = os.environ.get('RENDER') or request.headers.get('X-Forwarded-Proto', '') == 'https'
+        target_url = url_for('attendance', sid=session_uid, sl=slot, sg=sig, _external=True, **({'_scheme': 'https'} if is_https else {}))
+
+    qr_data_url = sec.generate_qr_data_url(target_url, fill_color="#000080")
+    return jsonify({
+        "status": "success",
+        "session_uid": session_uid,
+        "label": qr_sess.get("label"),
+        "slot": slot,
+        "rotation_seconds": rot,
+        "expires_in_ms": expires_in_ms,
+        "short_code": qr_sess.get("short_code"),
+        "qr_data_url": qr_data_url,
+    })
+
+
+@app.route('/api/cp/qr/session/<session_uid>/close', methods=['POST'])
+@_qr_manager_required
+def api_qr_session_close(session_uid):
+    now_iso = datetime.now(timezone.utc).isoformat()
+    try:
+        if supabase:
+            supabase.table("qr_sessions").update({"status": "CLOSED", "ended_at": now_iso}).eq("session_uid", session_uid).execute()
+        else:
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            execute_sql(cursor, "UPDATE qr_sessions SET status='CLOSED', ended_at=%s WHERE session_uid=%s", (now_iso, session_uid))
+            conn.commit()
+            cursor.close()
+            conn.close()
+        return jsonify({"status": "success", "message": "Séance fermée"})
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+
+# --- AUDIT / ALERTES À VÉRIFIER (DÉCANAT & PROFESSEUR) ---
+@app.route('/api/admin/audit')
+@_qr_manager_required
+def api_admin_audit():
+    status_filter = (request.args.get('review_status') or '').strip().upper()
+    code_filter = (request.args.get('refusal_code') or '').strip().upper()
+    limit = max(10, min(200, int(request.args.get('limit', 100))))
+
+    try:
+        rows = []
+        if supabase:
+            try:
+                q = supabase.table("attendance_attempts").select("*").order("timestamp", desc=True).limit(limit)
+                if status_filter:
+                    q = q.eq("review_status", status_filter)
+                if code_filter:
+                    q = q.eq("refusal_code", code_filter)
+                res = q.execute()
+                rows = res.data or []
+            except Exception:
+                res = supabase.table("attendance_attempts").select("*").order("timestamp", desc=True).limit(limit).execute()
+                rows = res.data or []
+        else:
+            conn = get_db_connection()
+            cursor = conn.cursor() if isinstance(conn, sqlite3.Connection) else conn.cursor(dictionary=True)
+            sql = "SELECT * FROM attendance_attempts WHERE 1=1"
+            params = []
+            if status_filter:
+                sql += " AND review_status = %s"
+                params.append(status_filter)
+            if code_filter:
+                sql += " AND refusal_code = %s"
+                params.append(code_filter)
+            sql += " ORDER BY timestamp DESC LIMIT %s"
+            params.append(limit)
+            execute_sql(cursor, sql, tuple(params))
+            rows = [dict(r) for r in cursor.fetchall()]
+            cursor.close()
+            conn.close()
+        return jsonify({"attempts": rows, "codes": sec.AUDIT_CODES})
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route('/api/admin/audit/<int:attempt_id>/review', methods=['POST'])
+@_qr_manager_required
+def api_admin_audit_review(attempt_id):
+    body = request.get_json(silent=True) or {}
+    decision = str(body.get('decision', '')).strip().upper()
+    note = str(body.get('note', '')).strip()[:300]
+    if decision not in ('CONFIRMED', 'REJECTED', 'TO_VERIFY'):
+        return jsonify({"status": "error", "message": "Décision invalide"}), 400
+
+    reviewer = session.get('teacher_matricule') or session.get('teacher_name') or ADMIN_USERNAME
+    now_iso = datetime.now(timezone.utc).isoformat()
+    try:
+        if supabase:
+            supabase.table("attendance_attempts").update({
+                "review_status": decision,
+                "reviewed_by": reviewer,
+                "reviewed_at": now_iso,
+                "review_note": note,
+            }).eq("id", attempt_id).execute()
+        else:
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            execute_sql(cursor, "UPDATE attendance_attempts SET review_status=%s, reviewed_by=%s, reviewed_at=%s, review_note=%s WHERE id=%s", (decision, reviewer, now_iso, note, attempt_id))
+            conn.commit()
+            cursor.close()
+            conn.close()
+        return jsonify({"status": "success", "decision": decision})
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+
+# --- RÉINITIALISATION D'APPAREIL (DÉCANAT UNIQUEMENT + JOURNAL IMMUABLE) ---
+@app.route('/api/admin/students/<path:matricule>/reset_device', methods=['POST'])
+@login_required
+def api_admin_reset_device(matricule):
+    matricule = matricule.strip()
+    body = request.get_json(silent=True) or {}
+    reason = str(body.get('reason', '')).strip()
+    if len(reason) < 10:
+        return jsonify({"status": "error", "message": "Un motif détaillé (minimum 10 caractères) est obligatoire."}), 400
+
+    admin_ip = request.headers.get('X-Forwarded-For', request.remote_addr or '').split(',')[0].strip()
+    try:
+        student, source = _v2_get_student(matricule)
+        if not student:
+            return jsonify({"status": "error", "message": "Étudiant introuvable"}), 404
+
+        old_prefix = sec.device_hash_prefix(student.get("bound_device_hash"))
+        old_label = student.get("device_label") or ""
+        log_row = {
+            "matricule": matricule,
+            "old_device_hash_prefix": old_prefix,
+            "old_device_label": old_label,
+            "reason": reason,
+            "reset_by": ADMIN_USERNAME,
+            "admin_ip": admin_ip,
+        }
+        if source == "supabase" and supabase:
+            supabase.table("device_reset_logs").insert(log_row).execute()
+            supabase.table("students").update({
+                "bound_device_hash": None,
+                "device_bound_at": None,
+                "device_locked": False,
+                "otp_verified": False,
+                "enrollment_status": "PENDING_OTP",
+            }).eq("matricule", matricule).execute()
+        else:
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            execute_sql(
+                cursor,
+                "INSERT INTO device_reset_logs (matricule, old_device_hash_prefix, old_device_label, reason, reset_by, admin_ip) VALUES (%s, %s, %s, %s, %s, %s)",
+                (matricule, old_prefix, old_label, reason, ADMIN_USERNAME, admin_ip),
+            )
+            execute_sql(
+                cursor,
+                "UPDATE students SET bound_device_hash=NULL, device_bound_at=NULL, device_locked=0, otp_verified=0, enrollment_status='PENDING_OTP' WHERE matricule=%s",
+                (matricule,),
+            )
+            conn.commit()
+            cursor.close()
+            conn.close()
+
+        return jsonify({"status": "success", "message": f"Appareil réinitialisé pour {matricule}. L'étudiant devra refaire la validation OTP."})
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+
+@app.route('/api/admin/device_reset_logs')
+@login_required
+def api_admin_device_reset_logs():
+    try:
+        if supabase:
+            res = supabase.table("device_reset_logs").select("*").order("created_at", desc=True).limit(100).execute()
+            return jsonify({"logs": res.data or []})
+        conn = get_db_connection()
+        cursor = conn.cursor() if isinstance(conn, sqlite3.Connection) else conn.cursor(dictionary=True)
+        execute_sql(cursor, "SELECT * FROM device_reset_logs ORDER BY id DESC LIMIT 100")
+        rows = [dict(r) for r in cursor.fetchall()]
+        cursor.close()
+        conn.close()
+        return jsonify({"logs": rows})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
 
 # Lancement du serveur
 if __name__ == '__main__':

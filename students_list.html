@@ -935,7 +935,9 @@
                             <th>Genre</th>
                             <th>Promotion</th>
                             <th>Parcours / Option</th>
+                            <th>OTP / Appareil</th>
                             <th>Date Inscription</th>
+                            <th>Décanat</th>
                         </tr>
                     </thead>
                     <tbody id="corpsTableau">
@@ -973,7 +975,7 @@
 
         async function fetchStudents() {
             const corps = document.getElementById('corpsTableau');
-            corps.innerHTML = '<tr><td colspan="6" class="etat-chargement"><i class="fas fa-spinner fa-spin"></i> Chargement...</td></tr>';
+            corps.innerHTML = '<tr><td colspan="8" class="etat-chargement"><i class="fas fa-spinner fa-spin"></i> Chargement...</td></tr>';
             
             try {
                 // Build URL params
@@ -998,7 +1000,7 @@
                 const data = await res.json();
 
                 if(data.length === 0) {
-                    corps.innerHTML = '<tr><td colspan="6" class="etat-vide"><i class="fas fa-user-slash"></i> Aucun étudiant trouvé.</td></tr>';
+                    corps.innerHTML = '<tr><td colspan="8" class="etat-vide"><i class="fas fa-user-slash"></i> Aucun étudiant trouvé.</td></tr>';
                     return;
                 }
 
@@ -1021,15 +1023,45 @@
                             <div class="anonymized${interfaceVisible ? '' : ' hidden'}" style="font-size: 0.7rem; color: var(--muted);">${s.filiere || '-'}</div>
                         </td>
                         <td>
+                            <span style="display:inline-block; padding:3px 8px; border-radius:99px; font-size:0.7rem; font-weight:700; background:${s.otp_verified ? '#dcfce7' : '#fef3c7'}; color:${s.otp_verified ? '#15803d' : '#92400e'};">
+                                ${s.otp_verified ? 'OTP OK' : 'En attente'}
+                            </span>
+                            <div style="font-size:0.68rem; color:var(--muted); margin-top:2px;">
+                                ${s.device_locked ? 'Appareil verrouillé' : 'Non lié'}
+                            </div>
+                        </td>
+                        <td>
                             <div class="anonymized${interfaceVisible ? '' : ' hidden'}" style="font-weight: 600;">${s.formatted_date.split(' ')[0]}</div>
                             <div class="anonymized${interfaceVisible ? '' : ' hidden'}" style="font-size: 0.7rem; color: var(--muted);">${s.formatted_date.split(' ')[1] || ''}</div>
+                        </td>
+                        <td>
+                            <button type="button" onclick="openResetDevice('${s.matricule}')" style="border:1px solid #dc2626; background:#fef2f2; color:#b91c1c; padding:5px 9px; border-radius:8px; font-size:0.72rem; font-weight:700; cursor:pointer;">
+                                <i class="fas fa-mobile-screen-button"></i> Réinit. tél.
+                            </button>
                         </td>
                     </tr>
                 `).join('');
             } catch (error) {
                 console.error("Erreur lors du chargement des données:", error);
-                corps.innerHTML = '<tr><td colspan="6" class="etat-vide"><i class="fas fa-exclamation-triangle"></i> Erreur de chargement.</td></tr>';
+                corps.innerHTML = '<tr><td colspan="8" class="etat-vide"><i class="fas fa-exclamation-triangle"></i> Erreur de chargement.</td></tr>';
             }
+        }
+
+        async function openResetDevice(matricule) {
+            const reason = prompt(`Réinitialiser l'appareil lié au matricule ${matricule} ?\n\nMotif obligatoire (min. 10 caractères, journalisé) :`);
+            if (reason === null) return;
+            if (reason.trim().length < 10) {
+                alert("Le motif doit contenir au moins 10 caractères.");
+                return;
+            }
+            const res = await fetch(`/api/admin/students/${encodeURIComponent(matricule)}/reset_device`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reason: reason.trim() }),
+            });
+            const data = await res.json();
+            alert(data.message || (res.ok ? 'Appareil réinitialisé.' : 'Erreur.'));
+            if (res.ok) fetchStudents();
         }
 
         function rechercher() {

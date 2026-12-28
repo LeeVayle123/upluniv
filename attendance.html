@@ -500,7 +500,9 @@
 
             <form action="/check_attendance" method="post" id="attendance-form"
                 style="display: flex; flex-direction: column; gap: 8px;">
-                <input type="hidden" name="device_signature" id="device_signature">
+                <input type="hidden" name="qr_sid" id="qr_sid" value="{{ qr_sid or '' }}">
+                <input type="hidden" name="qr_sl" id="qr_sl" value="{{ qr_sl or '' }}">
+                <input type="hidden" name="qr_sg" id="qr_sg" value="{{ qr_sg or '' }}">
                 <input type="hidden" name="latitude" id="latitude">
                 <input type="hidden" name="longitude" id="longitude">
                 <input type="hidden" name="accuracy_meters" id="accuracy_meters">
@@ -537,6 +539,10 @@
                 </div>
 
                 <button type="submit" class="bouton-validation" id="submit-btn" disabled>Validate attendance</button>
+                <a href="/enroll{% if qr_sid %}?sid={{ qr_sid }}&sl={{ qr_sl }}&sg={{ qr_sg }}{% endif %}" id="enroll-link-btn"
+                    style="display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px; border-radius: 12px; border: 1.5px solid var(--primary); color: var(--primary); background: #f8fafc; font-weight: 700; font-size: 0.84rem; text-decoration: none; margin-top: 2px;">
+                    <i class="fa-solid fa-user-shield"></i> S'enregistrer / Vérifier mon appareil (OTP)
+                </a>
             </form>
         </main>
 
@@ -794,11 +800,14 @@
 
             // DiscreetGPSManager.init() moved to end of file
 
-            // 2. Signature de l'appareil
-            function generateDeviceSignature() {
-                return "SIG-" + Math.random().toString(16).slice(2, 10).toUpperCase();
-            }
-            document.getElementById('device_signature').value = generateDeviceSignature();
+            // 2. Lecture des jetons QR dynamiques depuis l'URL (cookie d'appareil HttpOnly géré côté serveur)
+            const urlParams = new URLSearchParams(window.location.search);
+            const qrSidEl = document.getElementById('qr_sid');
+            const qrSlEl = document.getElementById('qr_sl');
+            const qrSgEl = document.getElementById('qr_sg');
+            if (urlParams.get('sid') && qrSidEl) qrSidEl.value = urlParams.get('sid');
+            if (urlParams.get('sl') && qrSlEl) qrSlEl.value = urlParams.get('sl');
+            if (urlParams.get('sg') && qrSgEl) qrSgEl.value = urlParams.get('sg');
 
             // 3. Recherche étudiant et Cooldown
             const matriculeInput = document.getElementById('matricule');
@@ -828,7 +837,7 @@
                     return;
                 }
 
-                if (matricule.length === 10 && verifiedStudentMatricule === matricule && hasPos && isInsideCampus) {
+                if (matricule.length === 10 && hasPos && isInsideCampus) {
                     submitBtn.disabled = false;
                     submitBtn.innerHTML = '<i class="fa-solid fa-circle-check"></i> Valider votre présence';
                     submitBtn.style.background = "var(--accent)";
@@ -882,16 +891,41 @@
                                 data = {};
                             }
                             if (!res.ok) {
-                                if (res.status === 404) throw new Error("Étudiant non trouvé pour ce matricule.");
-                                throw new Error(data.error || "Erreur serveur (HTTP " + res.status + ")");
+                                throw new Error("Échec de validation");
                             }
                             return data;
                         })
                         .then(data => {
                             loading.style.display = 'none';
+
+                            // Met à jour le lien S'enregistrer avec le matricule saisi
+                            const enrollBtn = document.getElementById('enroll-link-btn');
+                            if (enrollBtn) {
+                                const q = new URLSearchParams();
+                                q.set('matricule', matricule);
+                                if (qrSidEl && qrSidEl.value) q.set('sid', qrSidEl.value);
+                                if (qrSlEl && qrSlEl.value) q.set('sl', qrSlEl.value);
+                                if (qrSgEl && qrSgEl.value) q.set('sg', qrSgEl.value);
+                                enrollBtn.href = `/enroll?${q.toString()}`;
+                            }
+
+                            // Si l'appareil n'est pas encore lié via OTP -> ne jamais afficher d'infos nominatives
+                            if (!data.bound) {
+                                verifiedStudentMatricule = null;
+                                badge.style.display = 'none';
+                                status.innerHTML = '<i class="fa-solid fa-user-shield"></i> Vérification OTP requise — utilisez « S\'enregistrer ».';
+                                status.style.color = "#000080";
+                                status.style.background = "#eff6ff";
+                                status.style.padding = "6px 10px";
+                                status.style.borderRadius = "8px";
+                                status.style.display = 'block';
+                                validateButtonState();
+                                return;
+                            }
+
                             verifiedStudentMatricule = matricule;
 
-                            // Affichage complet des infos de l'étudiant lié au matricule
+                            // Affichage des infos uniquement si le cookie signé upl_device correspond
                             const fullName = [data.nom, data.postnom, data.prenom].filter(Boolean).join(' ').trim();
                             infoName.textContent = fullName || matricule;
 
@@ -907,10 +941,8 @@
                                 studentLimitReached = false;
                                 if (data.last_type === 'Entrée') {
                                     setPointageType('Sortie');
-                                    statusText += " | En classe (Sortie)";
                                 } else {
                                     setPointageType('Entrée');
-                                    statusText += " | Hors classe (Entrée)";
                                 }
                                 validateButtonState();
                             }
@@ -918,7 +950,7 @@
                             infoPromo.textContent = statusText;
                             badge.style.display = 'block';
 
-                            status.innerHTML = '<i class="fa-solid fa-circle-check"></i> Étudiant vérifié';
+                            status.innerHTML = '<i class="fa-solid fa-circle-check"></i> Appareil vérifié';
                             status.style.color = "#16a34a";
                             status.style.background = "#dcfce7";
                             status.style.padding = "6px 10px";
@@ -963,17 +995,15 @@
                                 };
                             }
                         })
-                        .catch((error) => {
+                        .catch(() => {
                             loading.style.display = 'none';
                             verifiedStudentMatricule = null;
                             studentLimitReached = false;
                             badge.style.display = 'none';
-                            submitBtn.disabled = true;
-                            submitBtn.style.background = "";
-                            submitBtn.innerHTML = "Validate attendance";
+                            validateButtonState();
 
                             const status = document.getElementById('gps-status');
-                            status.innerHTML = `<i class="fa-solid fa-circle-xmark"></i> ${error.message || "Erreur lors de la vérification du matricule."}`;
+                            status.innerHTML = '<i class="fa-solid fa-circle-xmark"></i> Échec de validation';
                             status.style.color = "#dc2626";
                             status.style.background = "#fee2e2";
                             status.style.padding = "6px 10px";
@@ -1031,12 +1061,13 @@
                     .then(res => res.json())
                     .then(data => {
                         if (data.status === 'success') {
-                            // Succès : Masquage du formulaire et affichage du ticket
+                            // Retour STRICTEMENT neutre côté étudiant : "Présence signée"
                             form.style.display = 'none';
                             badge.style.display = 'none';
                             ticket.style.display = 'block';
-                            const typeMsg = formData.get('type_presence') === 'Entrée' ? "Entrée confirmée" : "Sortie confirmée";
-                            ticketDetails.innerHTML = `<strong>${infoName.textContent}</strong><br>${typeMsg} à ${new Date().toLocaleTimeString()}<br><br><em>Votre session est enregistrée.</em>`;
+                            const titleEl = ticket.querySelector('h3');
+                            if (titleEl) titleEl.textContent = 'Présence signée';
+                            ticketDetails.innerHTML = `<strong>Présence signée</strong>`;
 
                             // DÉMARRAGE DU SUIVI SI C'EST UNE ENTRÉE
                             if (formData.get('type_presence') === 'Entrée') {
@@ -1051,17 +1082,28 @@
                             localStorage.setItem('ticket_details', ticketDetails.innerHTML);
                             startCooldownTimer(endDate);
                         } else {
-                            // Erreur retournée par le serveur
-                            alert("Error: " + data.message);
+                            // Retour STRICTEMENT neutre anti-indice : "Échec de validation"
+                            const status = document.getElementById('gps-status');
+                            status.innerHTML = '<i class="fa-solid fa-circle-xmark"></i> Échec de validation';
+                            status.style.color = "#dc2626";
+                            status.style.background = "#fee2e2";
+                            status.style.padding = "8px 10px";
+                            status.style.borderRadius = "8px";
+                            status.style.display = 'block';
                             submitBtn.disabled = false;
                             submitBtn.innerHTML = '<i class="fa-solid fa-rotate-right"></i> Réessayer';
                         }
                     })
-                    .catch(err => {
-                        console.error(err);
-                        alert("Technical error. Check your connection.");
+                    .catch(() => {
+                        const status = document.getElementById('gps-status');
+                        status.innerHTML = '<i class="fa-solid fa-circle-xmark"></i> Échec de validation';
+                        status.style.color = "#dc2626";
+                        status.style.background = "#fee2e2";
+                        status.style.padding = "8px 10px";
+                        status.style.borderRadius = "8px";
+                        status.style.display = 'block';
                         submitBtn.disabled = false;
-                        submitBtn.innerHTML = '<i class="fa-solid fa-circle-xmark"></i> Erreur technique';
+                        submitBtn.innerHTML = '<i class="fa-solid fa-rotate-right"></i> Réessayer';
                     });
             });
 

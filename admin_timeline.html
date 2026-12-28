@@ -515,6 +515,38 @@
                 <p>Les données apparaîtront ici au fur et à mesure.</p>
             </div>
         </div>
+
+        <!-- ===== ALERTES & CONTRÔLE CIBLÉ V2/V3 (DÉCANAT / PROFESSEUR) ===== -->
+        <div class="table-container" style="margin-top: 28px;">
+            <div class="table-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <span><i class="fa-solid fa-shield-halved" style="color:#dc2626;"></i> Journal d'Audit & Cas « À vérifier » (V2/V3)</span>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button class="tab-btn active" onclick="loadAudit('', '', this)">Tous</button>
+                    <button class="tab-btn" onclick="loadAudit('TO_VERIFY', '', this)">À vérifier</button>
+                    <button class="tab-btn" onclick="loadAudit('', 'DEVICE_MISMATCH', this)">Second tél.</button>
+                    <button class="tab-btn" onclick="loadAudit('', 'QR_EXPIRED', this)">QR expiré</button>
+                    <button class="tab-btn" onclick="loadAudit('', 'OUT_OF_ZONE', this)">Hors zone</button>
+                    <button class="tab-btn" onclick="loadAudit('', 'DEPARTED_EARLY', this)">Scan & départ</button>
+                </div>
+            </div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Heure</th>
+                            <th>Matricule</th>
+                            <th>Code audit</th>
+                            <th>Statut revue</th>
+                            <th>Détail exact (Admin)</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="audit-body">
+                        <tr><td colspan="6" style="padding:18px; color:#64748b; text-align:center;">Chargement...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </div>
 
     <script>
@@ -665,8 +697,63 @@
             });
         }
 
+        let auditStatusFilter = '';
+        let auditCodeFilter = '';
+
+        function loadAudit(reviewStatus, refusalCode, btn) {
+            if (btn) {
+                btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+            }
+            auditStatusFilter = reviewStatus;
+            auditCodeFilter = refusalCode;
+            const q = new URLSearchParams();
+            if (reviewStatus) q.set('review_status', reviewStatus);
+            if (refusalCode) q.set('refusal_code', refusalCode);
+            fetch('/api/admin/audit?' + q.toString())
+                .then(r => r.json())
+                .then(data => {
+                    const tbody = document.getElementById('audit-body');
+                    const rows = data.attempts || [];
+                    if (!rows.length) {
+                        tbody.innerHTML = '<tr><td colspan="6" style="padding:18px; color:#64748b; text-align:center;">Aucune entrée d\'audit pour ce filtre.</td></tr>';
+                        return;
+                    }
+                    tbody.innerHTML = rows.map(a => {
+                        const dt = a.timestamp ? new Date(a.timestamp) : null;
+                        const t = dt && !isNaN(dt) ? dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '-';
+                        const code = a.refusal_code || a.result || '-';
+                        const rev = a.review_status || 'REJECTED';
+                        const badgeColor = rev === 'TO_VERIFY' ? '#d97706' : (rev === 'CONFIRMED' || rev === 'VALID' ? '#059669' : '#dc2626');
+                        return `
+                            <tr>
+                                <td class="time-cell">${t}</td>
+                                <td class="mat-cell">${a.student_external_id || '-'}</td>
+                                <td><span style="font-weight:700; font-size:0.78rem;">${code}</span></td>
+                                <td><span style="color:${badgeColor}; font-weight:700; font-size:0.78rem;">${rev}</span></td>
+                                <td class="details-muted">${a.reason || '-'}</td>
+                                <td style="white-space:nowrap;">
+                                    <button onclick="reviewAttempt(${a.id}, 'CONFIRMED')" style="border:none; background:#dcfce7; color:#15803d; padding:4px 8px; border-radius:6px; font-weight:700; cursor:pointer; font-size:0.75rem;">Confirmer</button>
+                                    <button onclick="reviewAttempt(${a.id}, 'REJECTED')" style="border:none; background:#fee2e2; color:#b91c1c; padding:4px 8px; border-radius:6px; font-weight:700; cursor:pointer; font-size:0.75rem; margin-left:4px;">Fraude</button>
+                                </td>
+                            </tr>
+                        `;
+                    }).join('');
+                })
+                .catch(e => console.error('Erreur audit:', e));
+        }
+
+        function reviewAttempt(id, decision) {
+            fetch(`/api/admin/audit/${id}/review`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ decision }),
+            }).then(() => loadAudit(auditStatusFilter, auditCodeFilter));
+        }
+
         fetchData();
-        setInterval(fetchData, 15000); // 15 secondes pour économiser les requêtes réseau
+        loadAudit('', '');
+        setInterval(() => { fetchData(); loadAudit(auditStatusFilter, auditCodeFilter); }, 15000); // 15 secondes pour économiser les requêtes réseau
     </script>
 </body>
 
