@@ -1135,7 +1135,7 @@ def generate_qr():
     qr.add_data(target_url)
     qr.make(fit=True)
 
-    img = qr.make_image(fill_color="#1b232e", back_color="white")
+    img = qr.make_image(fill_color="#000080", back_color="white")
     
     # Sauvegarde de l'image dans un flux mémoire
     img_io = io.BytesIO()
