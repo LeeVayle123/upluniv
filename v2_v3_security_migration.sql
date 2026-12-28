@@ -140,18 +140,63 @@ ALTER TABLE presences
     ADD COLUMN IF NOT EXISTS review_status TEXT NOT NULL DEFAULT 'VALID'
         CHECK (review_status IN ('VALID', 'TO_VERIFY', 'CONFIRMED', 'FRAUD'));
 
--- 8. HARMONISATION DE attendance_checks (COMPATIBILITÉ pin / expected_value)
+-- 8. CRÉATION / HARMONISATION DE attendance_checks & random_checks (si absentes)
+CREATE TABLE IF NOT EXISTS attendance_checks (
+    id BIGINT PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+    attempt_id BIGINT,
+    check_type TEXT NOT NULL DEFAULT 'PIN',
+    pin TEXT,
+    expected_value TEXT,
+    received_value TEXT,
+    status TEXT DEFAULT 'PENDING',
+    sent_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    responded_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    expires_at TIMESTAMP WITH TIME ZONE
+);
+
 ALTER TABLE attendance_checks
     ADD COLUMN IF NOT EXISTS expected_value TEXT,
     ADD COLUMN IF NOT EXISTS received_value TEXT,
     ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     ADD COLUMN IF NOT EXISTS expires_at TIMESTAMP WITH TIME ZONE;
 
+CREATE TABLE IF NOT EXISTS random_checks (
+    id BIGINT PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+    matricule TEXT,
+    auditorium_code TEXT,
+    type TEXT,
+    scheduled_time TEXT,
+    status TEXT DEFAULT 'PENDING',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS random_check_responses (
+    id BIGINT PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+    check_id BIGINT,
+    matricule TEXT,
+    auditorium_code TEXT,
+    auditorium_version_id INTEGER,
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    accuracy_meters DOUBLE PRECISION,
+    distance DOUBLE PRECISION,
+    timestamp TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    device_id TEXT,
+    ip TEXT,
+    device_info TEXT,
+    result TEXT,
+    reason TEXT
+);
+
 -- 9. SÉCURITÉ RLS (seul service_role backend accède aux tables sensibles)
 ALTER TABLE audit_refusal_codes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE otp_verifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE qr_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE device_reset_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE attendance_checks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE random_checks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE random_check_responses ENABLE ROW LEVEL SECURITY;
 
 -- Note : aucune policy anon/authenticated n'est ajoutée volontairement.
 -- Le backend Flask utilisant service_role contourne RLS et contrôle les accès.
