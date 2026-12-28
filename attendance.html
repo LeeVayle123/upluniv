@@ -459,7 +459,19 @@
         </aside>
 
         <main class="panneau-formulaire">
-            <h2 class="titre-formulaire">Présence</h2>
+            <!-- Les deux options immédiatement visibles après scan -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; background: #eef2ff; padding: 4px; border-radius: 14px;">
+                <a href="/attendance{% if qr_sid %}?sid={{ qr_sid }}&sl={{ qr_sl }}&sg={{ qr_sg }}{% endif %}"
+                    style="display:flex; align-items:center; justify-content:center; gap:6px; padding:9px 8px; border-radius:10px; font-weight:700; font-size:0.8rem; text-decoration:none; background:#000080; color:#ffffff; box-shadow:0 3px 8px rgba(0,0,128,0.22);">
+                    <i class="fa-solid fa-circle-check"></i> Validation
+                </a>
+                <a href="/enroll{% if qr_sid %}?sid={{ qr_sid }}&sl={{ qr_sl }}&sg={{ qr_sg }}{% endif %}" id="enroll-link-btn"
+                    style="display:flex; align-items:center; justify-content:center; gap:6px; padding:9px 8px; border-radius:10px; font-weight:700; font-size:0.8rem; text-decoration:none; color:#000080; background:transparent;">
+                    <i class="fa-solid fa-user-plus"></i> Création de compte
+                </a>
+            </div>
+
+            <h2 class="titre-formulaire">Validation</h2>
 
             <!-- Indicateur de Suivi (Satellite Style) -->
             <div id="tracking-indicator" class="tracking-status">
@@ -538,11 +550,7 @@
                     <span><i class="fa-solid fa-magnifying-glass fa-spin"></i> Checking...</span>
                 </div>
 
-                <button type="submit" class="bouton-validation" id="submit-btn" disabled>Validate attendance</button>
-                <a href="/enroll{% if qr_sid %}?sid={{ qr_sid }}&sl={{ qr_sl }}&sg={{ qr_sg }}{% endif %}" id="enroll-link-btn"
-                    style="display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px; border-radius: 12px; border: 1.5px solid var(--primary); color: var(--primary); background: #f8fafc; font-weight: 700; font-size: 0.84rem; text-decoration: none; margin-top: 2px;">
-                    <i class="fa-solid fa-user-shield"></i> S'enregistrer / Vérifier mon appareil (OTP)
-                </a>
+                <button type="submit" class="bouton-validation" id="submit-btn" disabled>Valider</button>
             </form>
         </main>
 
@@ -913,7 +921,7 @@
                             if (!data.bound) {
                                 verifiedStudentMatricule = null;
                                 badge.style.display = 'none';
-                                status.innerHTML = '<i class="fa-solid fa-user-shield"></i> Vérification OTP requise — utilisez « S\'enregistrer ».';
+                                status.innerHTML = '<i class="fa-solid fa-user-plus"></i> Veuillez d\'abord vous enregistrer dans « Création de compte ».';
                                 status.style.color = "#000080";
                                 status.style.background = "#eff6ff";
                                 status.style.padding = "6px 10px";

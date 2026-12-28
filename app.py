@@ -2874,11 +2874,14 @@ def api_enroll_start():
             cursor.close()
             conn.close()
 
-        email_ok, _email_info = sec.send_otp_email(email, otp_code, matricule)
+        email_ok, email_info = sec.send_otp_email(email, otp_code, matricule)
+
+        # Message explicite si SMTP n'est pas encore configuré sur Render (sans jamais exposer le code OTP)
+        response_msg = neutral_msg if email_ok else f"Enregistrement initié, mais l'email n'a pas pu être envoyé ({email_info}). Vérifiez la configuration SMTP sur Render."
 
         resp = make_response(jsonify({
             "status": "otp_sent",
-            "message": neutral_msg,
+            "message": response_msg,
             "email_sent": email_ok,
             "expires_in_seconds": sec.OTP_TTL_SECONDS,
         }), 200)
