@@ -218,6 +218,23 @@ def init_sqlite_db():
     if os.environ.get('RENDER') or not host:
         conn = sqlite3.connect('database.db')
         cursor = conn.cursor()
+
+        # Table centrale des étudiants (fallback local / Render sans Supabase)
+        execute_sql(cursor, '''
+            CREATE TABLE IF NOT EXISTS students (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                matricule TEXT UNIQUE,
+                nom TEXT,
+                postnom TEXT,
+                prenom TEXT,
+                sexe TEXT,
+                parcours TEXT,
+                promotion TEXT,
+                filiere TEXT,
+                faculte TEXT,
+                date_inscription DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
   
         # Table centrale globale des présences
         execute_sql(cursor, '''
