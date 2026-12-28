@@ -683,7 +683,7 @@
                     // --- VÉRIFICATION DE ZONE (Verrouillage Silencieux) ---
                     if (dist > this.maxUnivRadius) {
                         this.isInside = false;
-                        this.updateStatus('<i class="fa-solid fa-circle-exmark"></i> Veuillez contacter le service admin.', "error");
+                        this.updateStatus('<i class="fa-solid fa-circle-exclamation"></i> Veuillez contacter le service admin.', "error");
                         this.matInput.disabled = true; // champs matricule gps
                         this.matInput.placeholder = "Accès restreint...";
                         this.submitBtn.disabled = true;
@@ -736,7 +736,7 @@
                     if (error.code === 2) msg = "Signal GPS introuvable. Vérifiez vos réglages.";
                     if (error.code === 3) msg = "Délai dépassé. Veuillez réessayer.";
 
-                    this.updateStatus('<i class="fa-solid fa-circle-exmark"></i> ' + msg, "error");
+                    this.updateStatus('<i class="fa-solid fa-circle-exclamation"></i> ' + msg, "error");
                     this.showRetry();
 
                     // Si vraiment bloqué, suggérer de recharger la page
@@ -813,21 +813,28 @@
             const timerSpan = document.getElementById('cooldown-timer');
 
             let lookupTimeout;
+            let verifiedStudentMatricule = null;
+            let studentLimitReached = false;
 
-            // Centralized button validation
+            // Centralized button validation (requires verified student + GPS position inside UPL campus)
             function validateButtonState() {
                 const matricule = matriculeInput.value.trim();
-                const isReady = document.getElementById('latitude').value !== "";
+                const hasPos = document.getElementById('latitude').value !== "";
+                const isInsideCampus = typeof DiscreetGPSManager !== 'undefined' && DiscreetGPSManager.isInside;
 
-                // On check la limite atteinte
-                if (submitBtn.innerHTML === "Limite atteinte") return;
+                if (studentLimitReached) {
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = "Limite atteinte";
+                    return;
+                }
 
-                if (matricule.length === 10 && isReady) {
+                if (matricule.length === 10 && verifiedStudentMatricule === matricule && hasPos && isInsideCampus) {
                     submitBtn.disabled = false;
                     submitBtn.innerHTML = '<i class="fa-solid fa-circle-check"></i> Valider votre présence';
                     submitBtn.style.background = "var(--accent)";
                 } else {
                     submitBtn.disabled = true;
+                    submitBtn.style.background = "";
                 }
             }
 
@@ -835,63 +842,75 @@
                 const matricule = this.value.trim();
                 clearTimeout(lookupTimeout);
 
-                // Activer le bouton seulement si matricule est long ET position acquise
+                if (matricule !== verifiedStudentMatricule) {
+                    verifiedStudentMatricule = null;
+                    studentLimitReached = false;
+                }
+
+                // Activer le bouton seulement si étudiant vérifié ET position campus acquise
                 validateButtonState();
 
                 // Toujours synchroniser l'indicateur
                 if (typeof TrackingEngine !== 'undefined') TrackingEngine.updateIndicator();
 
                 if (matricule.length !== 10) {
+                    loading.style.display = 'none';
                     badge.style.display = 'none';
+                    if (matricule.length > 0) {
+                        submitBtn.innerHTML = "Validate attendance";
+                    }
                     return;
                 }
 
-                //le code de timeout en bas; 
-                // Attend un délai avant de lancer une recherche.
-                //Affiche un indicateur de chargement.
-                //Récupère les infos d’un étudiant via une API (/api/student/{matricule}).
-                //Met à jour l’interface avec les données reçues (nom, prénom, promotion, faculté).
-                //Active le bouton de soumission une fois les infos disponibles.
+                // Si déjà vérifié pour ce matricule, pas besoin de relancer la requête
+                if (verifiedStudentMatricule === matricule) {
+                    return;
+                }
 
                 lookupTimeout = setTimeout(() => {
                     loading.style.display = 'block';
                     submitBtn.disabled = true;
-                    submitBtn.innerHTML = '<i class="fa-solid fa-magnifying-glass fa-spin"></i> Searching...';
+                    submitBtn.innerHTML = '<i class="fa-solid fa-magnifying-glass fa-spin"></i> Vérification...';
 
-                    // Reset status to avoid confusion (clear previous icons/messages)
                     const status = document.getElementById('gps-status');
-                    status.style.display = 'none';
-                    status.innerHTML = '';
                     fetch(`/api/student/${encodeURIComponent(matricule)}`)
                         .then(async res => {
-                            const data = await res.json();
+                            let data = {};
+                            try {
+                                data = await res.json();
+                            } catch (_) {
+                                data = {};
+                            }
                             if (!res.ok) {
-                                if (res.status === 404) throw new Error("Étudiant non trouvé");
+                                if (res.status === 404) throw new Error("Étudiant non trouvé pour ce matricule.");
                                 throw new Error(data.error || "Erreur serveur (HTTP " + res.status + ")");
                             }
                             return data;
                         })
                         .then(data => {
                             loading.style.display = 'none';
+                            verifiedStudentMatricule = matricule;
 
-                            // Mise à jour des informations
-                            infoName.textContent = `${data.nom} ${data.prenom}`;
+                            // Affichage complet des infos de l'étudiant lié au matricule
+                            const fullName = [data.nom, data.postnom, data.prenom].filter(Boolean).join(' ').trim();
+                            infoName.textContent = fullName || matricule;
 
-                            // Logique de suggestion de type de pointage
-                            const typeSelect = document.getElementById('type_presence');
-                            let statusText = `${data.promotion} | ${data.faculte}`;
+                            const filierePart = data.filiere ? ` • ${data.filiere}` : '';
+                            let statusText = `${data.promotion || '—'}${filierePart} | ${data.faculte || '—'}`;
 
                             if (data.count_today >= 4) {
-                                statusText += " | Done for today";
+                                studentLimitReached = true;
+                                statusText += " | Limite du jour atteinte";
                                 submitBtn.disabled = true;
                                 submitBtn.innerHTML = "Limite atteinte";
                             } else {
+                                studentLimitReached = false;
                                 if (data.last_type === 'Entrée') {
                                     setPointageType('Sortie');
-                                    statusText += " | Currently in class";
+                                    statusText += " | En classe (Sortie)";
                                 } else {
                                     setPointageType('Entrée');
-                                    statusText += " | Outside class";
+                                    statusText += " | Hors classe (Entrée)";
                                 }
                                 validateButtonState();
                             }
@@ -899,11 +918,10 @@
                             infoPromo.textContent = statusText;
                             badge.style.display = 'block';
 
-                            // Show a simple green check icon when student is found
-                            status.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
+                            status.innerHTML = '<i class="fa-solid fa-circle-check"></i> Étudiant vérifié';
                             status.style.color = "#16a34a";
                             status.style.background = "#dcfce7";
-                            status.style.padding = "6px";
+                            status.style.padding = "6px 10px";
                             status.style.borderRadius = "8px";
                             status.style.display = 'block';
 
@@ -947,21 +965,22 @@
                         })
                         .catch((error) => {
                             loading.style.display = 'none';
+                            verifiedStudentMatricule = null;
+                            studentLimitReached = false;
                             badge.style.display = 'none';
                             submitBtn.disabled = true;
-                            submitBtn.innerHTML = "Validate my attendance";
+                            submitBtn.style.background = "";
+                            submitBtn.innerHTML = "Validate attendance";
 
-                            // Affichage de l'erreur dans la zone de statut
                             const status = document.getElementById('gps-status');
-                            // Show a simple red cross icon on failure
-                            status.innerHTML = '<i class="fa-solid fa-circle-xmark"></i>';
+                            status.innerHTML = `<i class="fa-solid fa-circle-xmark"></i> ${error.message || "Erreur lors de la vérification du matricule."}`;
                             status.style.color = "#dc2626";
                             status.style.background = "#fee2e2";
-                            status.style.padding = "6px";
+                            status.style.padding = "6px 10px";
                             status.style.borderRadius = "8px";
                             status.style.display = 'block';
                         });
-                }, 500);
+                }, 400);
             });
 
             // GESTION DU ROULEAU (Type de pointage)
@@ -1065,7 +1084,10 @@
                         ticket.style.display = 'none';
                         form.style.display = 'flex';
                         form.reset();
-                        submitBtn.innerHTML = '<i class="fa-solid fa-circle-check"></i> valider votre présance!';
+                        verifiedStudentMatricule = null;
+                        studentLimitReached = false;
+                        submitBtn.style.background = "";
+                        submitBtn.innerHTML = '<i class="fa-solid fa-circle-check"></i> Valider votre présence';
                         submitBtn.disabled = true;
                         timerSpan.textContent = "30";
                         badge.style.display = 'none';

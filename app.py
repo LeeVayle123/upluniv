@@ -1025,47 +1025,69 @@ def check_report():
 @app.route('/api/student/<path:matricule>')
 def get_student_info(matricule):
     """
-    Recherche un étudiant par son matricule.
-    --- MODIFICATION SUPABASE : Recherche Cloud unifiée ---
+    Recherche un étudiant par son matricule (Supabase avec fallback SQLite/MySQL).
     """
     matricule = matricule.strip()
     if len(matricule) != 10:
         return jsonify({"error": "Le matricule doit faire exactement 10 caractères."}), 400
     try:
-        if supabase:
-            # Recherche de l'étudiant
-            res = supabase.table("students").select("*").eq("matricule", matricule).execute()
-            if not res.data:
-                return jsonify({"error": "Étudiant non trouvé"}), 404
-            
-            found_data = res.data[0]
-            
-            # Stats de présence pour aujourd'hui
-            now_lub = datetime.now(timezone(timedelta(hours=2))).replace(tzinfo=None)
-            today = now_lub.strftime('%Y-%m-%d')
-            
-            # Récupération des présences du jour sur Supabase
-            pres_res = supabase.table("presences").select("type_presence").eq("matricule", matricule).gte("date_inscription", today).order("date_inscription", desc=True).execute()
-            types = [p['type_presence'] for p in pres_res.data]
-            
-            found_data['last_type'] = types[0] if types else None
-            found_data['count_today'] = len(types)
+        now_lub = datetime.now(timezone(timedelta(hours=2))).replace(tzinfo=None)
+        today = now_lub.strftime('%Y-%m-%d')
 
-            # Vérification de contrôle aléatoire en attente
-            found_data['pending_check'] = None
+        found_data = None
+        if supabase:
             try:
-                check_res = supabase.table("random_checks").select("id, type").eq("matricule", matricule).eq("status", "PENDING").order("created_at", desc=True).limit(1).execute()
-                if check_res.data:
-                    found_data['pending_check'] = check_res.data[0]
-            except Exception:
-                found_data['pending_check'] = None
-            
-            return jsonify(found_data)
+                res = supabase.table("students").select("*").eq("matricule", matricule).execute()
+                if res.data:
+                    found_data = dict(res.data[0])
+                    pres_res = supabase.table("presences").select("type_presence").eq("matricule", matricule).gte("date_inscription", today).order("date_inscription", desc=True).execute()
+                    types = [p['type_presence'] for p in (pres_res.data or [])]
+                    found_data['last_type'] = types[0] if types else None
+                    found_data['count_today'] = len(types)
+
+                    found_data['pending_check'] = None
+                    try:
+                        check_res = supabase.table("random_checks").select("id, type").eq("matricule", matricule).eq("status", "PENDING").order("created_at", desc=True).limit(1).execute()
+                        if check_res.data:
+                            found_data['pending_check'] = check_res.data[0]
+                    except Exception:
+                        found_data['pending_check'] = None
+                    return jsonify(found_data)
+            except Exception as e_supa:
+                print(f"AVERTISSEMENT /api/student Supabase ({e_supa}), fallback local.")
+
+        # Fallback local (SQLite / MySQL)
+        conn = get_db_connection()
+        if isinstance(conn, sqlite3.Connection):
+            cursor = conn.cursor()
         else:
-            # Fallback local...
-            return jsonify({"error": "Supabase non configuré"}), 500
-            
+            cursor = conn.cursor(dictionary=True)
+
+        execute_sql(cursor, "SELECT * FROM students WHERE matricule = %s", (matricule,))
+        row = cursor.fetchone()
+        if not row:
+            cursor.close()
+            conn.close()
+            return jsonify({"error": "Étudiant non trouvé"}), 404
+
+        found_data = dict(row) if not isinstance(row, dict) else dict(row)
+
+        if isinstance(conn, sqlite3.Connection):
+            execute_sql(cursor, "SELECT type_presence FROM presences WHERE matricule = %s AND date(date_inscription) = %s ORDER BY date_inscription DESC", (matricule, today))
+        else:
+            execute_sql(cursor, "SELECT type_presence FROM presences WHERE matricule = %s AND DATE(date_inscription) = %s ORDER BY date_inscription DESC", (matricule, today))
+        pres_rows = cursor.fetchall()
+        types = [r['type_presence'] if (isinstance(r, dict) or hasattr(r, 'keys')) else r[0] for r in pres_rows]
+        cursor.close()
+        conn.close()
+
+        found_data['last_type'] = types[0] if types else None
+        found_data['count_today'] = len(types)
+        found_data['pending_check'] = None
+        return jsonify(found_data)
+
     except Exception as e:
+        traceback.print_exc()
         return jsonify({"error": str(e)}), 500
 
 @app.route('/api/historique/<path:matricule>')
